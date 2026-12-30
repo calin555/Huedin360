@@ -64,8 +64,10 @@ export class Pdf {
   jpeg(data: Buffer, w: number, h: number, maxW = 230, maxH = 230) {
     const k = Math.min(maxW / w, maxH / h), dw = w * k, dh = h * k;
     if (this.y - dh < M) this.addPage();
-    this.images.push({ data, w, h }); this.y -= dh;
-    this.pages.at(-1)!.push(`q ${dw.toFixed(2)} 0 0 ${dh.toFixed(2)} ${M} ${this.y.toFixed(2)} cm /I${this.images.length - 1} Do Q`); this.y -= 10;
+    let n = this.images.findIndex((x) => x.data === data);   // aceeași poză în mai multe petiții se include o singură dată
+    if (n < 0) n = this.images.push({ data, w, h }) - 1;
+    this.y -= dh;
+    this.pages.at(-1)!.push(`q ${dw.toFixed(2)} 0 0 ${dh.toFixed(2)} ${M} ${this.y.toFixed(2)} cm /I${n} Do Q`); this.y -= 10;
   }
   build(): Buffer {
     const objs: Buffer[] = []; const add = (b: Buffer | string) => objs.push(Buffer.isBuffer(b) ? b : Buffer.from(b, 'latin1'));
