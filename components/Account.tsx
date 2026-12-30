@@ -37,7 +37,7 @@ export function AccountData({ locale }: { locale: Locale }) {
   return (
     <Card className="space-y-3"><h2>{t('p.data')}</h2>
       <div className="flex flex-wrap gap-2"><a href="/api/account/export" className={buttonVariants({ variant: 'outline' })}><Icon name="download-simple" />{t('p.export')}</a>
-        <Button variant="outline" onClick={() => run(async () => { await browserClient().auth.signOut(); router.push('/'); router.refresh(); })}><Icon name="sign-out" />{t('auth.out')}</Button>
+        <Button variant="outline" onClick={() => run(async () => { await browserClient().auth.signOut(); try { sessionStorage.clear(); Object.keys(localStorage).filter((k) => k.startsWith('h360-who:')).forEach((k) => localStorage.removeItem(k)); } catch { /* stocare indisponibilă */ } router.push('/'); router.refresh(); })}><Icon name="sign-out" />{t('auth.out')}</Button>
         {!ask && <Button variant="danger" onClick={() => setAsk(true)}>{t('p.delete')}</Button>}</div>
       {ask && <div className="rise space-y-2"><Field label={t('p.deleteHelp')}><Input value={word} onChange={(e) => setWord(e.target.value)} /></Field>
         <Button variant="danger" disabled={busy || !['ȘTERGE', 'STERGE'].includes(word.trim().toUpperCase())} onClick={() => run(async () => { await post('/api/account/delete', { confirm: word }); router.push('/'); router.refresh(); })}>{t('p.delete')}</Button></div>}

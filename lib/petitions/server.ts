@@ -1,6 +1,7 @@
 import 'server-only';
 import { createHash } from 'node:crypto';
 import sharp from 'sharp';
+import type { Pdf } from '../docs/pdf';
 import { newPdf } from '../docs/petition';
 import { emailConfigured, sendEmail } from '../email';
 import { serviceClient } from '../supabase/server';
@@ -19,8 +20,16 @@ export async function loadPhotos(r: ReportDetail): Promise<Photo[]> {
   }));
   return list.filter((x) => x !== null);
 }
-export async function renderPetition(p: { city: City; report: ReportDetail; who: Who; institution: string; address?: string | null; subject: string; body: string; number: string; photos: Photo[]; signatories?: Who[]; test: boolean }) {
-  const doc = await newPdf(`${p.number} ${p.subject}`), r = p.report;
+export interface PetitionDoc { city: City; report: ReportDetail; who: Who; institution: string; address?: string | null; subject: string; body: string; number: string; photos: Photo[]; signatories?: Who[]; test: boolean }
+/** Mai multe petiții într-un singur fișier: fiecare începe pe pagină nouă, cu destinatarul și textul ei. */
+export async function renderPetitions(list: PetitionDoc[]) {
+  const doc = await newPdf(`${list[0]!.number} ${list[0]!.subject}`);
+  list.forEach((p, i) => { if (i) doc.addPage(); drawPetition(doc, p); });
+  return doc.build();
+}
+export const renderPetition = (p: PetitionDoc) => renderPetitions([p]);
+function drawPetition(doc: Pdf, p: PetitionDoc) {
+  const r = p.report;
   if (p.test) doc.text('DOCUMENT DE TEST. Nu a fost transmis instituției.', { bold: true, size: 12 });
   doc.text(`Către: ${p.institution}`, { bold: true, size: 13, gap: 2 });
   if (p.address) doc.text(p.address, { gap: 8 });
@@ -38,7 +47,6 @@ export async function renderPetition(p: { city: City; report: ReportDetail; who:
     p.signatories.forEach((s, i) => doc.text(`${i + 1}. ${s.name}, ${s.address}, ${s.email}`, { gap: 3 }));
   }
   doc.text(`Referință internă ${p.number}. Generat la cererea petiționarului prin Huedin360, platformă civică independentă.`, { size: 9 });
-  return doc.build();
 }
 
 /** Două blocaje independente pentru transmiterea reală: setarea din administrare și variabila de mediu. */
