@@ -9,6 +9,7 @@ import { call, compress, draftDelete, draftGet, draftSet, locate, post, uploadIm
 import type { LatLng } from './LeafletMap';
 import { LocationPicker } from './LocationPicker';
 import { ReportCard } from './ReportCard';
+import { StreetField } from './StreetField';
 import { Button, buttonVariants, CategoryIcon, Icon, Input, Notice, Textarea } from './ui';
 
 interface Draft { photos: Blob[]; video: File | null; category: string; pos: LatLng | null; street: string; typed: boolean; text: string; severity: number; anon: boolean; id: string }
@@ -32,6 +33,9 @@ export function ReportForm({ city, categories, locale, signedIn, ai, investment 
   const key = `report:${city.slug}`;
   const [d, setD] = useState<Draft>(() => ({ ...blank(), id: '' })), [found, setFound] = useState<Draft | null>(null), [saved, setSaved] = useState(false);
   const [dups, setDups] = useState<Report[]>([]), [ignore, setIgnore] = useState(false), [edit, setEdit] = useState<number | null>(null), [hint, setHint] = useState(false), [mapKey, setMapKey] = useState(0), [allCats, setAllCats] = useState(false);
+  const [target, setTarget] = useState<(LatLng & { n: number }) | null>(null), chosen = useRef<LatLng | null>(null);
+  // Dacă utilizatorul mută harta departe de strada aleasă, numele se actualizează din nou după poziție.
+  const moved = (pos: LatLng) => { const c = chosen.current, far = c && Math.hypot((pos.lat - c.lat) * 111_000, (pos.lng - c.lng) * 76_000) > 40; if (far) chosen.current = null; up(far ? { pos, typed: false } : { pos }); };
   const uploaded = useRef(new Map<Blob, string>());
   const up = (p: Partial<Draft>) => { setD((x) => ({ ...x, ...p })); setSaved(false); };
 
@@ -122,8 +126,9 @@ export function ReportForm({ city, categories, locale, signedIn, ai, investment 
 
       <div>
         <h2 className="mb-2">{t('f.where')}</h2>
-        <LocationPicker key={mapKey} city={city} value={d.pos} onChange={(pos) => up({ pos })} locale={locale} />
-        <label className="mt-2 block"><span className="font-semibold">{t('f.street')}</span><Input value={d.street} maxLength={120} onChange={(e) => up({ street: e.target.value, typed: e.target.value !== '' })} /></label>
+        <LocationPicker key={mapKey} city={city} value={d.pos} onChange={moved} target={target} locale={locale} />
+        <StreetField city={city} value={d.street} locale={locale} onType={(street) => { chosen.current = null; up({ street, typed: street !== '' }); }}
+          onPick={(s, keepText) => { const pos = { lat: s.lat, lng: s.lng }; chosen.current = pos; setTarget({ ...pos, n: Date.now() }); up({ pos, typed: true, ...(keepText ? {} : { street: s.name }) }); }} />
       </div>
       {dups.length > 0 && !ignore && (
         <div className="rise rounded-lg border-2 border-brand-ink p-3">
