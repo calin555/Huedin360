@@ -21,17 +21,16 @@ test('fără cont se văd harta, sesizările, statisticile, investițiile și al
 });
 test('Google: PKCE, permisiuni minime, sesizarea rămâne completată', async ({ page }) => {
   let authorize: URL | null = null, google: URL | null = null;
-  page.on('request', (r) => { if (r.url().includes('/auth/v1/authorize')) authorize = new URL(r.url()); });
-  await page.route('https://accounts.google.com/**', (r) => { google = new URL(r.request().url()); return r.fulfill({ contentType: 'text/html', body: '<h1>Google</h1>' }); });
+  page.on('request', (r) => { if (r.url().includes('/auth/v1/authorize')) authorize = new URL(r.url()); if (r.url().startsWith('https://accounts.google.com/o/oauth2/')) google ??= new URL(r.url()); });
   await page.goto('/huedin/raporteaza'); await page.getByText('Iluminat', { exact: false }).first().click(); await page.locator('textarea').fill('Bec ars lângă școală');
   await page.getByRole('button', { name: 'Intră în cont ca să publici' }).click();
-  await page.getByRole('button', { name: 'Continuă cu Google' }).click(); await expect(page.getByRole('heading', { name: 'Google' })).toBeVisible();
+  await page.getByRole('button', { name: 'Continuă cu Google' }).click(); await expect.poll(() => google !== null, { timeout: 15_000 }).toBe(true);
   const a = authorize as unknown as URL, g = google as unknown as URL;
   expect(a.searchParams.get('code_challenge_method')?.toLowerCase()).toBe('s256'); expect(a.searchParams.get('code_challenge')).toBeTruthy();
   expect(a.searchParams.get('redirect_to')).toContain('/auth/callback?via=google&next=');
   expect(g.searchParams.get('response_type')).toBe('code'); expect(g.searchParams.get('redirect_uri')).toMatch(/\/auth\/v1\/callback$/); expect(g.searchParams.get('client_secret')).toBeNull();
   for (const s of g.searchParams.get('scope')!.split(' ')) expect(['openid', 'email', 'profile', 'https://www.googleapis.com/auth/userinfo.email', 'https://www.googleapis.com/auth/userinfo.profile']).toContain(s);
-  await page.goto('/huedin/raporteaza?continua=1'); await expect(page.locator('textarea')).toHaveValue('Bec ars lângă școală');
+  await page.waitForLoadState(); await page.goto('/huedin/raporteaza?continua=1'); await expect(page.locator('textarea')).toHaveValue('Bec ars lângă școală');
 });
 test('renunțarea la Google și codurile false nu creează sesiune', async ({ page }) => {
   await page.goto('/auth/callback?error=access_denied&via=google&next=/huedin/statistici'); await expect(page.getByText('Ai renunțat la autentificarea cu Google')).toBeVisible(); expect(page.url()).toContain('next=%2Fhuedin%2Fstatistici');
