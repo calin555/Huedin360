@@ -57,9 +57,9 @@
 .me { width: 18px; height: 18px; border-radius: 50%; background: #257de0; border: 3px solid #fff; box-shadow: 0 0 0 2px #257de0; }
 .leaflet-container { font: inherit; background: var(--sunken); z-index: 0; }
 [data-theme="dark"] .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.9) contrast(.88) saturate(.6); }
-.leaflet-bottom { bottom: 8.5rem; }
-.h-60 .leaflet-bottom, .leaflet-bottom.leaflet-static { bottom: 0; }
-@media (min-width: 48rem) { .leaflet-bottom { bottom: 0; } }
+/* Zoom deasupra butonului de raportare; atribuirea hărții rămâne mereu vizibilă jos. */
+.leaflet-container .leaflet-bottom .leaflet-control-zoom { margin-bottom: 5.5rem; }
+.h-60 .leaflet-container .leaflet-bottom .leaflet-control-zoom { margin-bottom: .6rem; }
 .leaflet-container .leaflet-control-attribution { font-size: 11px; }
 .leaflet-touch .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; }
 

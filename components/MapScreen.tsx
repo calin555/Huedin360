@@ -70,9 +70,9 @@ export function MapScreen({ city, categories, initial, locale }: { city: City; c
         {error && <p role="alert" className="rounded-lg bg-surface border-2 border-danger text-danger font-semibold px-3 py-2">{error}</p>}
         {!error && shown.length === 0 && <p role="status" className="rounded-lg bg-surface border border-line px-3 py-2">{t(initial.length ? 'map.none' : 'map.empty')}</p>}
       </div>
-      {view === 'map' && <Button variant="outline" size="icon" aria-label={t('map.locate')} onClick={findMe} className="absolute right-3 bottom-64 md:bottom-48 z-10 shadow"><Icon name="crosshair" /></Button>}
+      {view === 'map' && <Button variant="outline" size="icon" aria-label={t('map.locate')} onClick={findMe} className="absolute right-3 bottom-52 z-10 shadow"><Icon name="crosshair" /></Button>}
       {view === 'map' && selected && (
-        <div className={cn('rise absolute inset-x-3 bottom-[9.25rem] md:bottom-24 z-20 max-w-lg mx-auto')} key={selected.id}>
+        <div className={cn('rise absolute inset-x-3 bottom-24 z-20 max-w-lg mx-auto')} key={selected.id}>
           <ReportCard r={selected} city={city.slug} locale={locale} className="pr-12 shadow-xl" />
           <button type="button" onClick={() => setSel(null)} aria-label={t('common.close')} className="absolute right-0 top-0 grid size-12 place-items-center rounded-lg bg-surface/85"><Icon name="x" /></button>
         </div>

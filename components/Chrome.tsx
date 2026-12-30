@@ -21,7 +21,7 @@ export function Nav({ city, locale }: { city: string; locale: Locale }) {
 export function ReportFab({ city, locale }: { city: string; locale: Locale }) {
   const path = usePathname(), t = translator(locale);
   if (path.endsWith('/raporteaza')) return null;
-  return <Link href={`/${city}/raporteaza`} className="fixed left-1/2 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-6 z-20 inline-flex min-h-14 -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full border-[3px] border-white bg-[#c9302c] px-6 font-display text-lg font-semibold text-white shadow-lg hover:bg-[#ad2622]"><Icon name="plus" className="size-6" />{t('report.cta')}</Link>;
+  return <Link href={`/${city}/raporteaza`} className="fixed left-1/2 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] md:bottom-6 z-20 inline-flex min-h-14 -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full border-[3px] border-white bg-[#c9302c] px-6 font-display text-lg font-semibold text-white shadow-lg hover:bg-[#ad2622]"><Icon name="plus" className="size-6" />{t('report.cta')}</Link>;
 }
 export function Toggles({ locale }: { locale: Locale }) {
   const t = translator(locale), router = useRouter();

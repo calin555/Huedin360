@@ -19,7 +19,7 @@ export default async function CityLayout({ params, children }: P) {
   return (
     <div className="city flex h-dvh flex-col" style={{ '--brand': city.color_primary, '--on-brand': onColor(city.color_primary) } as CSSProperties}>
       <Header city={{ slug: city.slug, name: pick(locale, city.name, city.name_hu) }} locale={locale} logo={city.logo_url} />
-      <main id="main" className="min-h-0 flex-1 overflow-y-auto">{children}</main>
+      <main id="main" className="relative mb-[calc(4rem+env(safe-area-inset-bottom))] min-h-0 flex-1 overflow-y-auto md:mb-0">{children}</main>
       <ReportFab city={city.slug} locale={locale} />
     </div>
   );
