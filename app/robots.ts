@@ -1,4 +1,4 @@
 import type { MetadataRoute } from 'next';
 import { siteUrl } from '@/lib/util';
 
-export default function robots(): MetadataRoute.Robots { return { rules: { userAgent: '*', allow: '/', disallow: ['/admin', '/api/', '/profil', '/autentificare'] }, sitemap: `${siteUrl()}/sitemap.xml` }; }
+export default function robots(): MetadataRoute.Robots { return { rules: { userAgent: '*', allow: '/', disallow: ['/admin', '/api/', '/profil', '/petitii', '/institutie', '/autentificare'] }, sitemap: `${siteUrl()}/sitemap.xml` }; }

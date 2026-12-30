@@ -23,11 +23,11 @@ export function Crud({ section, cityId, isSuper, userId }: { section: string; ci
     const { data, error } = await q.order(def.order, { ascending: !/_at$/.test(def.order) }).limit(500);
     if (error) setMsg({ e: true, t: explain(error) }); else setRows(data as Row[]);
     const out: Record<string, Row[]> = {};
-    for (const f of def.fields) if (f.ref) { let r = db.from(f.ref.table).select(`id,${f.ref.label}`); if (f.ref.table !== 'categories') r = r.eq('city_id', cityId); out[f.key] = ((await r.order(f.ref.label)).data ?? []) as unknown as Row[]; }
+    for (const f of def.fields) if (f.ref) { let r = db.from(f.ref.table).select(`id,${f.ref.value ? `${f.ref.value},` : ''}${f.ref.label}`); if (f.ref.table !== 'categories' && !f.ref.all) r = r.eq('city_id', cityId); out[f.key] = ((await r.order(f.ref.label)).data ?? []) as unknown as Row[]; }
     setRefs(out);
   }, [def, cityId, isSuper]);
   useEffect(() => { load(); }, [load]);
-  const name = (r: Row) => fields.filter((f) => f.ref).length && def.label.endsWith('_id') ? fields.filter((f) => f.ref).map((f) => String(refs[f.key]?.find((x) => x.id === r[f.key])?.[f.ref!.label] ?? '…')).join(': ') : String(r[def.label]);
+  const name = (r: Row) => fields.filter((f) => f.ref).length && def.label.endsWith('_id') ? fields.filter((f) => f.ref && f.required).map((f) => String(refs[f.key]?.find((x) => x.id === r[f.key])?.[f.ref!.label] ?? '…')).join(': ') + (r.road ? ` (drum: ${r.road})` : '') : String(r[def.label]);
   const save = async (e: React.FormEvent) => {
     e.preventDefault(); setBusy(true);
     const v: Row = Object.fromEntries(fields.map((f) => [f.key, parse(f, edit![f.key])]));
@@ -48,8 +48,8 @@ export function Crud({ section, cityId, isSuper, userId }: { section: string; ci
     if (f.type === 'checkbox') return <label key={f.key} className="flex min-h-12 items-center gap-3"><input type="checkbox" className="size-6 accent-(--brand)" checked={Boolean(v)} onChange={(e) => set(e.target.checked)} />{f.label}</label>;
     const p = { required: f.required, onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => set(e.target.value) };
     return <Field key={f.key} label={f.label}>{f.type === 'textarea' ? <Textarea {...p} value={String(v ?? '')} /> : f.type === 'lines' ? <Textarea {...p} value={Array.isArray(v) ? v.join('\n') : String(v ?? '')} />
-      : f.type === 'select' ? <Select {...p} value={String(v ?? '')}>{f.options!.map((o) => <option key={o}>{o}</option>)}</Select>
-      : f.type === 'ref' ? <Select {...p} value={String(v ?? '')}><option value="" disabled>Alege</option>{refs[f.key]?.map((o) => <option key={o.id} value={o.id}>{String(o[f.ref!.label])}</option>)}</Select>
+      : f.type === 'select' ? <Select {...p} value={String(v ?? '')}>{f.options!.map((o) => <option key={o} value={o}>{o || 'Nu depinde de drum'}</option>)}</Select>
+      : f.type === 'ref' ? <Select {...p} value={String(v ?? '')}><option value="" disabled={f.required}>{f.required ? 'Alege' : 'Niciunul'}</option>{refs[f.key]?.map((o) => <option key={o.id} value={String(o[f.ref!.value ?? 'id'])}>{String(o[f.ref!.label])}</option>)}</Select>
       : <Input {...p} type={f.type === 'datetime' ? 'datetime-local' : f.type} step={f.type === 'number' ? 'any' : undefined} value={f.type === 'datetime' && String(v ?? '').length > 16 ? toLocal(v) : String(v ?? '')} className={f.type === 'color' ? 'w-24 p-1' : ''} />}</Field>;
   };
   const canAdd = !(def.table === 'cities' && !isSuper);

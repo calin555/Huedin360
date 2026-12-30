@@ -1,18 +1,19 @@
 'use client';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { translator, type Locale } from '@/lib/i18n/messages';
 import { OPEN_STATUSES, type ReportDetail, type VoteKind } from '@/lib/types';
 import { browserClient } from '@/lib/supabase/browser';
-import { call, compress, post, uploadImage, useAction } from './client';
+import { call, compress, uploadImage, useAction } from './client';
 import { FlagButton } from './FlagButton';
-import { Button, buttonVariants, Card, Field, Icon, Input, Notice, Textarea } from './ui';
+import { Button, buttonVariants, Card, Field, Icon, Notice, Textarea } from './ui';
 
-export function ReportActions({ r, url, locale }: { r: ReportDetail; url: string; locale: Locale }) {
+export function ReportActions({ r, url, path, collective, locale }: { r: ReportDetail; url: string; path: string; collective: { number: string; signatures: number }[]; locale: Locale }) {
   const t = translator(locale), router = useRouter(), { busy, error, run } = useAction(locale);
   const [v, setV] = useState({ confirm_count: r.confirm_count, affected_count: r.affected_count, verified_fixed_count: r.verified_fixed_count, my_votes: r.my_votes });
-  const [following, setFollowing] = useState(r.following), [panel, setPanel] = useState<'' | 'share' | 'contest' | 'submit'>(''), [msg, setMsg] = useState('');
-  const [reason, setReason] = useState(''), [who, setWho] = useState({ name: '', address: '', email: '', consent: false });
+  const [following, setFollowing] = useState(r.following), [panel, setPanel] = useState<'' | 'share' | 'contest'>(''), [msg, setMsg] = useState('');
+  const [reason, setReason] = useState('');
 
   // Actualizare în timp real: orice schimbare de status reîncarcă datele paginii.
   useEffect(() => {
@@ -25,7 +26,6 @@ export function ReportActions({ r, url, locale }: { r: ReportDetail; url: string
   const has = (k: VoteKind) => v.my_votes.includes(k);
   const open = OPEN_STATUSES.includes(r.status), closed = r.status === 'resolved' || r.status === 'rejected';
   const share = async () => { if (navigator.share) { try { await navigator.share({ url, title: r.category_ro }); } catch { /* anulat */ } } else setPanel(panel === 'share' ? '' : 'share'); };
-  const canSubmit = open && !r.submitted_at && (r.mine || r.can_manage);
 
   return (
     <div className="space-y-3">
@@ -55,17 +55,10 @@ export function ReportActions({ r, url, locale }: { r: ReportDetail; url: string
           <Button disabled={busy || reason.trim().length < 10} onClick={() => run(async () => { await call('contest_resolution', { p_report: r.id, p_reason: reason }); setPanel(''); setMsg(t('r.contestSent')); router.refresh(); })}>{t('r.contest')}</Button></Card>
       ) : <Button variant="outline" onClick={() => setPanel('contest')}><Icon name="arrow-bend-up-left" />{t('r.contest')}</Button>)}
 
-      {canSubmit && (
-        <Card className="space-y-3"><h2>{t('sub.title')}</h2>
-          {!r.institution_has_email ? <p>{t('sub.noEmail')}</p> : panel !== 'submit' ? <Button onClick={() => setPanel('submit')}><Icon name="paper-plane-tilt" />{t('sub.title')}</Button> : (
-            <form method="post" className="space-y-3" onSubmit={(e) => { e.preventDefault(); run(async () => { await post(`/api/reports/${r.public_id}/submit`, who); setPanel(''); setMsg(t('sub.sent')); router.refresh(); }); }}>
-              <p className="text-muted">{t('sub.help')}</p>
-              <Field label={t('sub.name')}><Input required minLength={5} autoComplete="name" value={who.name} onChange={(e) => setWho({ ...who, name: e.target.value })} /></Field>
-              <Field label={t('sub.address')}><Input required minLength={8} autoComplete="street-address" value={who.address} onChange={(e) => setWho({ ...who, address: e.target.value })} /></Field>
-              <Field label={t('sub.email')}><Input required type="email" autoComplete="email" value={who.email} onChange={(e) => setWho({ ...who, email: e.target.value })} /></Field>
-              <label className="flex items-start gap-3"><input required type="checkbox" className="mt-1 size-6 shrink-0 accent-(--brand)" checked={who.consent} onChange={(e) => setWho({ ...who, consent: e.target.checked })} />{t('sub.consent')}</label>
-              <Button type="submit" disabled={busy} className="w-full"><Icon name="paper-plane-tilt" />{t('sub.send')}</Button>
-            </form>)}
+      {open && (
+        <Card className="space-y-3 border-2 border-brand-ink"><h2>{t('sub.title')}</h2><p>{t('pt.intro')}</p>
+          <Link href={`${path}/petitie`} className={`${buttonVariants()} w-full min-h-14`}><Icon name="paper-plane-tilt" />{t('pt.start')}</Link>
+          {collective.map((c) => <Link key={c.number} className="text-link flex min-h-11 items-center" href={`/petitii/colectiva/${c.number}`}>{t('pt.sign')}: {c.signatures} {t('pt.signatures')}</Link>)}
           <a href={`/api/reports/${r.public_id}/petition`} className={buttonVariants({ variant: 'ghost', size: 'sm' })}><Icon name="file-pdf" />{t('r.pdf')}</a>
         </Card>
       )}

@@ -1,14 +1,13 @@
-import { timingSafeEqual } from 'node:crypto';
 import webpush from 'web-push';
 import { fail, handle } from '@/lib/api';
+import { cronAllowed } from '@/lib/cron';
 import { isLocale, pick, translator, type MsgKey } from '@/lib/i18n/messages';
 import { serviceClient } from '@/lib/supabase/server';
 
 export const maxDuration = 60;
 /** Golește coada de notificări. Apelat de Vercel Cron sau pg_cron, cu antetul Authorization: Bearer CRON_SECRET. */
 export const GET = handle(async (req: Request) => {
-  const want = Buffer.from(`Bearer ${process.env.CRON_SECRET ?? ''}`), got = Buffer.from(req.headers.get('authorization') ?? '');
-  if (!process.env.CRON_SECRET || want.length !== got.length || !timingSafeEqual(want, got)) return fail('FORBIDDEN', 401);
+  if (!cronAllowed(req)) return fail('FORBIDDEN', 401);
   const { NEXT_PUBLIC_VAPID_PUBLIC_KEY: pub, VAPID_PRIVATE_KEY: priv, VAPID_SUBJECT: subject } = process.env;
   if (!pub || !priv || !subject) return Response.json({ skipped: 'VAPID neconfigurat' });
   webpush.setVapidDetails(subject, pub, priv);
@@ -26,7 +25,7 @@ export const GET = handle(async (req: Request) => {
     const locale = isLocale(l) ? l : 'ro', t = translator(locale), p = n.payload;
     const msg = n.kind === 'alert'
       ? { title: t(`at.${p.type}` as MsgKey), body: `${p.title} (${t(p.official ? 'al.official' : 'al.citizen')})` }
-      : n.kind === 'investment' ? { title: t('inv.updates'), body: String(p.title) }
+      : n.kind === 'investment' || n.kind === 'petition' ? { title: t(n.kind === 'petition' ? 'pt.mine' : 'inv.updates'), body: String(p.title) }
       : { title: t(`status.${p.status}` as MsgKey), body: [pick(locale, String(p.category_ro), String(p.category_hu)), p.street].filter(Boolean).join(', ') };
     for (const s of (subs as { endpoint: string; user_id: string; p256dh: string; auth: string }[] | null)?.filter((x) => x.user_id === n.user_id) ?? []) {
       try { await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify({ ...msg, url: n.url }), { TTL: 3600 }); sent++; }

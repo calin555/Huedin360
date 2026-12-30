@@ -6,8 +6,8 @@ Platformă civică multi-oraș: hartă de sesizări, confirmări, petiții ofici
 
 | Ce | Cum a fost verificat |
 |---|---|
-| Migrații, RLS, roluri, separarea orașelor | 60 de teste, rulate în CI pe PostGIS real |
-| PDF, CSV, Excel, curățarea MP4, URL-uri, traduceri | 11 teste unitare |
+| Migrații, RLS, roluri, separarea orașelor | 91 de teste, rulate în CI pe PostGIS real |
+| PDF, CSV, Excel, curățarea MP4, URL-uri, traduceri | 17 teste unitare |
 | Raportare, duplicate, comentarii, contestare, vot, abonare, administrare | rulate în Chromium peste baza locală, cu Next.js, clientul Supabase și Leaflet **înlocuite de imitații de test** |
 | `npm install`, verificarea de tipuri, `next build` | trec în CI |
 | Tile-uri și gruparea markerelor, email prin Resend, push, realtime, autentificarea Supabase, modulul AI, codul QR, imaginile Open Graph | integrate, **neverificate** cu serviciile reale |
@@ -33,7 +33,8 @@ Ai nevoie de Node 22+ și un proiect Supabase nou, separat de alte aplicații.
 |---|---|---|
 | Tile-uri de hartă | `NEXT_PUBLIC_TILE_URL`, `NEXT_PUBLIC_TILE_ATTRIBUTION` | se folosește serverul public OSM, acceptabil doar pentru dezvoltare |
 | Căutare adrese | `GEOCODER_URL` | se folosește Nominatim public, cu trafic mic |
-| Email către instituții | `RESEND_API_KEY`, `EMAIL_FROM` | petiția se descarcă; statusul „Transmisă” nu se poate obține prin email |
+| Email pentru petiții | `RESEND_API_KEY`, `EMAIL_FROM` | petiția se poate previzualiza și salva, dar nu se trimite |
+| Răspunsuri prin email | `INBOUND_DOMAIN`, `RESEND_WEBHOOK_SECRET` | cetățeanul încarcă manual răspunsul |
 | Push | cheile VAPID, `CRON_SECRET` | notificările apar doar în Profil |
 | AI | `AI_ENABLED=true`, `AI_API_KEY` | butonul de sugestie nu apare |
 
@@ -48,6 +49,20 @@ select cron.schedule('push', '* * * * *', $$ select net.http_get('https://DOMENI
 Vercel sau orice gazdă Node 22: variabilele din `.env.example`, `npm run build`, `npm start`. În spatele altui proxy decât Vercel, asigură-te că acesta suprascrie `x-real-ip`; de el depinde limitarea pe IP. Înainte de lansare, completează `NEXT_PUBLIC_OPERATOR_*` și cere unui jurist să verifice paginile legale.
 
 **Backup:** planul Supabase Pro include copii zilnice; Point in Time Recovery este opțional. Copiile bazei nu includ fișierele din Storage, deci salvează separat bucket-ul `media`. Testează o restaurare într-un proiect separat înainte de lansare.
+
+## Petiții inteligente
+
+Flux: sesizare → drumul din OpenStreetMap → reguli → texte editabile și PDF → aprobare → email → „Petițiile mele” → număr de înregistrare → termen → răspuns.
+
+- **Mod de test implicit.** Emailul ajunge numai la petiționar. Transmiterea reală cere două lucruri: Administrare, „Mod petiții” = real și `PETITIONS_LIVE_ALLOWED=true` pe server. O petiție creată în test nu devine niciodată reală.
+- **Registrul** (`institution_contacts`) păstrează sursa și data verificării fiecărui contact. Numai emailurile „confirmate pentru petiții” pot primi mesaje. Consiliul Județean, DSP, Supercom și Poliția Orașului nu au un astfel de email; ultima cere formularul propriu.
+- **Drumul:** `lib/petitions/road.ts` separă clasa de administrator. Pentru un municipiu, bifează „Este municipiu” la oraș.
+- **Identitatea** este criptată cu o cheie din Supabase Vault și se șterge după `retention_days`.
+- **Email:** în Resend verifică domeniul și adaugă înregistrările SPF, DKIM și DMARC afișate. Webhook: `/api/webhooks/resend`, evenimentele `email.delivered`, `email.bounced`, `email.received`. Pentru răspunsuri, un subdomeniu separat cu MX către Resend.
+- **Termene:** 30 de zile calendaristice de la data înregistrării. Prelungirea și redirecționarea se introduc de cetățean sau instituție. Verificarea zilnică: `/api/cron/daily` (`vercel.json`).
+- **Portalul primăriei:** creează contul, acordă rolul „Reprezentant instituție”, bifează instituția ca verificată. Se intră la `/institutie`.
+
+Neimplementat: rescrierea textelor și rezumatul răspunsurilor cu AI, escaladarea la o instituție de control (temeiul trebuie stabilit de un jurist), API pentru registratura primăriei (nu există unul public), completarea automată a formularului primăriei (are CAPTCHA; textul se copiază).
 
 ## Teste
 

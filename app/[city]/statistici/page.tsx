@@ -25,7 +25,7 @@ export default async function StatsPage({ params, searchParams }: { params: Prom
   const waiting = [[30, s.over30], [60, s.over60], [90, s.over90]] as const;
   return (
     <Page wide t={t}>
-      <div className="flex flex-wrap items-center justify-between gap-3"><h1>{t('s.title')}</h1><Link className={buttonVariants({ variant: 'outline' })} href={`/${city.slug}/raport-saptamanal`}><Icon name="share-network" />{t('s.weekly')}</Link></div>
+      <div className="flex flex-wrap items-center justify-between gap-3"><h1>{t('s.title')}</h1><Link className={buttonVariants({ variant: 'outline' })} href={`/${city.slug}/institutii`}><Icon name="buildings" />{t('is.title')}</Link><Link className={buttonVariants({ variant: 'outline' })} href={`/${city.slug}/raport-saptamanal`}><Icon name="share-network" />{t('s.weekly')}</Link></div>
       <div className="grid gap-6 rounded-lg border border-line bg-surface p-5 md:grid-cols-2">
         <div><p className="font-display text-xl leading-snug num"><strong className="text-6xl font-extrabold">{n(s.active)}</strong> {t('s.active')}</p><p className="mt-2 text-lg num">{n(s.total)} {t('s.total')}, {n(s.resolved)} {t('s.resolved')}</p>
           <dl className="mt-4 grid grid-cols-2 gap-4"><div><dd className="font-display text-3xl font-semibold num">{n(s.resolution_rate, '%')}</dd><dt className="text-muted">{t('s.rate')}</dt></div><div><dd className="font-display text-3xl font-semibold num">{n(s.avg_days)}</dd><dt className="text-muted">{t('s.avg')}</dt></div></dl></div>
