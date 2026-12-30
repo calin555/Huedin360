@@ -4,7 +4,7 @@ interface Way { tags?: { name?: string }; geometry?: { lat: number; lon: number 
 /** Un punct pentru fiecare nume: nodul drumului cel mai apropiat de mijlocul străzii, deci mereu pe stradă. */
 export function streetsFromWays(ways: Way[]): Street[] {
   const by = new Map<string, { lat: number; lon: number }[]>();
-  for (const w of ways) { const n = w.tags?.name?.trim(); if (n && w.geometry?.length) by.set(n, [...(by.get(n) ?? []), ...w.geometry]); }
+  for (const w of ways) { const n = w.tags?.name?.trim(); if (n && !/^D[NJC]\s?\d/.test(n) && w.geometry?.length) by.set(n, [...(by.get(n) ?? []), ...w.geometry]); }
   return [...by].map(([name, pts]) => {
     const la = pts.reduce((s, p) => s + p.lat, 0) / pts.length, lo = pts.reduce((s, p) => s + p.lon, 0) / pts.length;
     const d = (p: { lat: number; lon: number }) => (p.lat - la) ** 2 + ((p.lon - lo) * Math.cos((la * Math.PI) / 180)) ** 2;
