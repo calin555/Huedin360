@@ -1,3 +1,5 @@
+import { overpass } from '../overpass';
+
 /** Clasificarea drumului și administratorul lui sunt lucruri diferite: clasa vine din OSM, administratorul din regulile OG 43/1997. */
 export type RoadClass = 'national' | 'county' | 'communal' | 'street' | 'private' | 'unknown';
 export type Administrator = 'national' | 'county' | 'local' | 'private' | 'unknown';
@@ -25,9 +27,7 @@ export function classify(tags: Tags | null, way: number | null, isMunicipality: 
 export async function lookupRoad(lat: number, lng: number, isMunicipality: boolean): Promise<Road | null> {
   const query = `[out:json][timeout:8];way(around:25,${lat.toFixed(6)},${lng.toFixed(6)})[highway];out tags geom;`;
   try {
-    const res = await fetch(process.env.OVERPASS_URL || 'https://overpass-api.de/api/interpreter', { method: 'POST', body: new URLSearchParams({ data: query }), headers: { 'User-Agent': 'Huedin360' }, signal: AbortSignal.timeout(10_000) });
-    if (!res.ok) return null;
-    const ways = ((await res.json()) as { elements: { id: number; tags: Tags; geometry: { lat: number; lon: number }[] }[] }).elements;
+    const ways = await overpass<Parameters<typeof pickRoad>[0][number]>(query, { timeout: 9000 });
     return pickRoad(ways, lat, lng, isMunicipality);
   } catch { return null; }
 }
