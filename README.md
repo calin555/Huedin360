@@ -6,10 +6,10 @@ Platformă civică multi-oraș: hartă de sesizări, confirmări, petiții ofici
 
 | Ce | Cum a fost verificat |
 |---|---|
-| Migrații, RLS, roluri, separarea orașelor | 60 de teste pe PostgreSQL 16, cu PostGIS **înlocuit de o aproximare**. CI le rulează pe PostGIS real |
+| Migrații, RLS, roluri, separarea orașelor | 60 de teste, rulate în CI pe PostGIS real |
 | PDF, CSV, Excel, curățarea MP4, URL-uri, traduceri | 11 teste unitare |
 | Raportare, duplicate, comentarii, contestare, vot, abonare, administrare | rulate în Chromium peste baza locală, cu Next.js, clientul Supabase și Leaflet **înlocuite de imitații de test** |
-| `npm install`, `next build`, verificarea de tipuri cu tipurile oficiale | **neverificate**: mediul de dezvoltare nu avea acces la npm |
+| `npm install`, verificarea de tipuri, `next build` | trec în CI |
 | Tile-uri și gruparea markerelor, email prin Resend, push, realtime, autentificarea Supabase, modulul AI, codul QR, imaginile Open Graph | integrate, **neverificate** cu serviciile reale |
 
 ## Pornire
