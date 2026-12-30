@@ -1,0 +1,75 @@
+# Huedin360
+
+Platformă civică multi-oraș: hartă de sesizări, confirmări, petiții oficiale, alerte, idei, sondaje, investiții și statistici publice. Orașul pilot este Huedin; celelalte se adaugă din administrare.
+
+## Starea verificării
+
+| Ce | Cum a fost verificat |
+|---|---|
+| Migrații, RLS, roluri, separarea orașelor | 60 de teste pe PostgreSQL 16, cu PostGIS **înlocuit de o aproximare**. CI le rulează pe PostGIS real |
+| PDF, CSV, Excel, curățarea MP4, URL-uri, traduceri | 11 teste unitare |
+| Raportare, duplicate, comentarii, contestare, vot, abonare, administrare | rulate în Chromium peste baza locală, cu Next.js, clientul Supabase și Leaflet **înlocuite de imitații de test** |
+| `npm install`, `next build`, verificarea de tipuri cu tipurile oficiale | **neverificate**: mediul de dezvoltare nu avea acces la npm |
+| Tile-uri și gruparea markerelor, email prin Resend, push, realtime, autentificarea Supabase, modulul AI, codul QR, imaginile Open Graph | integrate, **neverificate** cu serviciile reale |
+
+## Pornire
+
+Ai nevoie de Node 22+ și un proiect Supabase nou, separat de alte aplicații.
+
+1. `npm install`, apoi păstrează `package-lock.json` în repository.
+2. Copiază `.env.example` în `.env.local` și completează secțiunea „Obligatorii” din Supabase, Project Settings, API Keys.
+3. Aplică migrațiile: `npx supabase link --project-ref <ref>` și `npx supabase db push`.
+4. În Supabase, Authentication:
+   - URL Configuration: Site URL = adresa aplicației; Redirect URLs = `<adresa>/auth/callback**`.
+   - Email Templates, Magic Link: păstrează linkul și adaugă codul, `Codul tău: {{ .Token }}`. Codul e necesar celor care deschid emailul în alt browser.
+   - SMTP propriu. Serverul implicit Supabase este limitat și nepotrivit pentru public.
+5. `npm run dev`. Intră o dată în cont, apoi: `node --env-file=.env.local --import tsx scripts/make-admin.ts email@exemplu.ro`.
+6. Limita administrativă: găsește relația orașului pe openstreetmap.org, verific-o, apoi `node --env-file=.env.local --import tsx scripts/import-boundary.ts huedin <id>`. Alternativ, lipește GeoJSON în Administrare, Limite și zone. Până atunci se acceptă sesizări pe o rază de 15 km.
+7. Administrare: adaugă instituțiile cu emailurile lor publice, apoi regulile „Cine răspunde de ce”.
+
+## Servicii externe
+
+| Serviciu | Variabile | Fără el |
+|---|---|---|
+| Tile-uri de hartă | `NEXT_PUBLIC_TILE_URL`, `NEXT_PUBLIC_TILE_ATTRIBUTION` | se folosește serverul public OSM, acceptabil doar pentru dezvoltare |
+| Căutare adrese | `GEOCODER_URL` | se folosește Nominatim public, cu trafic mic |
+| Email către instituții | `RESEND_API_KEY`, `EMAIL_FROM` | petiția se descarcă; statusul „Transmisă” nu se poate obține prin email |
+| Push | cheile VAPID, `CRON_SECRET` | notificările apar doar în Profil |
+| AI | `AI_ENABLED=true`, `AI_API_KEY` | butonul de sugestie nu apare |
+
+Coada de push se golește la `GET /api/cron/push`, cu antetul `Authorization: Bearer CRON_SECRET`. Cu Supabase (extensiile `pg_cron` și `pg_net`):
+
+```sql
+select cron.schedule('push', '* * * * *', $$ select net.http_get('https://DOMENIU/api/cron/push', headers := '{"Authorization":"Bearer SECRET"}'::jsonb) $$);
+```
+
+## Deployment
+
+Vercel sau orice gazdă Node 22: variabilele din `.env.example`, `npm run build`, `npm start`. În spatele altui proxy decât Vercel, asigură-te că acesta suprascrie `x-real-ip`; de el depinde limitarea pe IP. Înainte de lansare, completează `NEXT_PUBLIC_OPERATOR_*` și cere unui jurist să verifice paginile legale.
+
+**Backup:** planul Supabase Pro include copii zilnice; Point in Time Recovery este opțional. Copiile bazei nu includ fișierele din Storage, deci salvează separat bucket-ul `media`. Testează o restaurare într-un proiect separat înainte de lansare.
+
+## Teste
+
+`npm test`, `npm run test:db` (cere PostgreSQL cu PostGIS și variabilele `PG*`), `npm run typecheck`, `npm run test:e2e` (după `npm run build`, cu o bază configurată).
+
+## Decizii de arhitectură
+
+- **Cetățenii scriu numai prin funcții SQL** (`create_report`, `toggle_vote`…), care validează, limitează ritmul și verifică orașul. Tabelele nu acceptă scrieri directe. Administrarea scrie în tabele sub RLS.
+- **„Transmisă” este imposibilă fără dovadă.** Un trigger cere o transmitere reușită: ID-ul mesajului de la furnizorul de email sau o dovadă introdusă de administrator.
+- **Petiția cere identitatea.** OG 27/2002, art. 7: petițiile fără date de identificare se clasează. Datele merg la instituție și sunt vizibile doar petiționarului și administratorului orașului.
+- **`author_id` nu este citibil prin API**, nici pentru sesizările cu nume ascuns.
+- **Fișierele:** imaginile sunt re-encodate pe server, fără EXIF. Videoclipurile trec printr-o carantină privată, unde se șterg cutiile de metadate. Se acceptă MP4 și MOV.
+- **Fețe și numere de înmatriculare:** estompare manuală, pe telefon, înainte de încărcare.
+- **Punctele** se acordă când o problemă este confirmată sau rezolvată, nu pentru numărul de sesizări. Se retrag la respingere.
+- **Raportul săptămânal** se calculează la cerere, din date reale, la un link stabil.
+- **Limbi:** `lib/i18n/messages.ts`. Traducerea maghiară trebuie revizuită de un vorbitor nativ.
+
+## Neimplementat încă
+
+- AI: estomparea automată, traducerea conținutului, moderarea automată, duplicate din imagini. Există sugestia de categorie și descriere.
+- Configurarea notificărilor din panoul de administrare.
+- Trimiterea automată a raportului săptămânal (pagina există și se poate distribui).
+- Hartă separată pentru investiții (proiectele sunt în listă, cu coordonate în baza de date).
+- Desenarea zonelor pe hartă în administrare; acum se lipește GeoJSON.
+- Trimiterea sesizărilor fără conexiune. Drafturile se păstrează pe telefon.
