@@ -5,6 +5,7 @@ import { Pdf } from '../lib/docs/pdf';
 import { toCsv, toXlsx } from '../lib/docs/tables';
 import { count, errorKey, LOCALES, translator } from '../lib/i18n/messages';
 import { scrubMp4 } from '../lib/media/mp4';
+import { matchStreets, streetsFromWays } from '../lib/streets';
 import { STATUS_STYLE } from '../lib/types';
 import { daysSince, idFromSlug, isInAppBrowser, reportPath, safeNext, slugify } from '../lib/util';
 
@@ -56,3 +57,9 @@ test('MP4: coordonatele GPS dispar, dimensiunea și datele video rămân', () =>
   assert.equal(out.length, src.length); assert.ok(!out.includes('46.8667')); assert.ok(out.includes('DATE-VIDEO'));
 });
 test('MP4 corupt sau alt format este respins', () => { assert.throws(() => scrubMp4(Buffer.from('<html>nu este video</html>')), /FILE_TYPE/); assert.throws(() => scrubMp4(Buffer.concat([box('ftyp', Buffer.from('isom0000isom')), Buffer.from([255, 0, 0, 0, 109, 111, 111, 118])])), /FILE_TYPE/); });
+test('străzi: sugestii fără diacritice, punct aflat pe stradă', () => {
+  const way = (name: string, lat: number) => ({ tags: { name }, geometry: [{ lat, lon: 23.03 }, { lat: lat + 0.001, lon: 23.031 }, { lat: lat + 0.002, lon: 23.032 }] });
+  const list = streetsFromWays([way('Strada Gării', 46.86), way('Strada Horea', 46.87), way('Strada Ecaterina Varga', 46.88), { tags: {}, geometry: [] }]);
+  assert.equal(list.length, 3); assert.deepEqual(matchStreets(list, 'Garii').map((s) => s.name), ['Strada Gării']); assert.equal(matchStreets(list, 'str. hor')[0]?.lat, 46.871);
+  assert.equal(matchStreets(list, 'varga')[0]?.name, 'Strada Ecaterina Varga'); assert.deepEqual(matchStreets(list, 'g'), []); assert.deepEqual(matchStreets(list, 'strada'), []);
+});

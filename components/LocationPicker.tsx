@@ -1,14 +1,15 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { translator, type Locale } from '@/lib/i18n/messages';
 import type { City } from '@/lib/types';
 import { locate } from './client';
 import { LeafletMap, type LatLng } from './LeafletMap';
 import { Button, Icon } from './ui';
 
-export function LocationPicker({ city, value, onChange, locale }: { city: City; value: LatLng | null; onChange: (p: LatLng) => void; locale: Locale }) {
+export function LocationPicker({ city, value, onChange, target, locale }: { target?: (LatLng & { n: number }) | null; city: City; value: LatLng | null; onChange: (p: LatLng) => void; locale: Locale }) {
   const t = translator(locale), [err, setErr] = useState(false);
   const [fly, setFly] = useState<(LatLng & { n: number }) | null>(null);
+  useEffect(() => { if (target) setFly(target); }, [target]);
   const [start] = useState(value ?? { lat: city.center_lat, lng: city.center_lng });
   const mine = () => locate().then((p) => { setErr(false); onChange(p); setFly({ ...p, n: Date.now() }); }, () => setErr(true));
   return (
