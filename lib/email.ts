@@ -7,7 +7,7 @@ export async function sendEmail(m: { to: string; cc?: string; replyTo: string[];
   const res = await fetch(`${process.env.RESEND_BASE_URL || 'https://api.resend.com'}/emails`, {
     method: 'POST', signal: AbortSignal.timeout(20_000),
     headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json', 'Idempotency-Key': m.idempotencyKey },
-    body: JSON.stringify({ from: `"${m.fromName.replace(/["\r\n<>]/g, '')}" <${address}>`, to: [m.to], cc: m.cc ? [m.cc] : undefined, reply_to: m.replyTo, subject: m.subject.replace(/[\r\n]+/g, ' '), text: m.text,
+    body: JSON.stringify({ from: `"${m.fromName.replace(/["\r\n<>]/g, '')}" <${address}>`, to: [m.to], cc: m.cc ? [m.cc] : undefined, reply_to: m.replyTo.length ? m.replyTo : undefined, subject: m.subject.replace(/[\r\n]+/g, ' '), text: m.text,
       attachments: m.attachments?.map((a) => ({ filename: a.filename, content: a.content.toString('base64') })) }),
   });
   const body = await res.json().catch(() => ({})) as { id?: string; message?: string };

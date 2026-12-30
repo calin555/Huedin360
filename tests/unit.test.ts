@@ -6,7 +6,7 @@ import { toCsv, toXlsx } from '../lib/docs/tables';
 import { count, errorKey, LOCALES, translator } from '../lib/i18n/messages';
 import { scrubMp4 } from '../lib/media/mp4';
 import { STATUS_STYLE } from '../lib/types';
-import { daysSince, idFromSlug, reportPath, safeNext, slugify } from '../lib/util';
+import { daysSince, idFromSlug, isInAppBrowser, reportPath, safeNext, slugify } from '../lib/util';
 
 test('URL-uri descriptive și reversibile', () => {
   const p = reportPath('huedin', { category_slug: 'gropi-in-asfalt', street: 'Strada Școlii', public_id: 'ab12cd34' });
@@ -14,8 +14,14 @@ test('URL-uri descriptive și reversibile', () => {
   assert.equal(idFromSlug(p.split('/').pop()!), 'ab12cd34');
   assert.equal(slugify('Bánffyhunyad, Főtér'), 'banffyhunyad-foter');
 });
+test('browserele încorporate sunt recunoscute', () => {
+  assert.ok(isInAppBrowser('Mozilla/5.0 (iPhone; CPU iPhone OS 19_0) AppleWebKit/605.1.15 Mobile/15E148 [FBAN/FBIOS;FBAV/500.0]'));
+  assert.ok(isInAppBrowser('Mozilla/5.0 (Linux; Android 15; Pixel 7; wv) AppleWebKit/537.36 Chrome/140 Mobile Safari/537.36'));
+  assert.ok(!isInAppBrowser('Mozilla/5.0 (Linux; Android 15; Pixel 7) AppleWebKit/537.36 Chrome/140 Mobile Safari/537.36'));
+  assert.ok(!isInAppBrowser('Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 Version/19.0 Mobile/15E148 Safari/604.1'));
+});
 test('redirecționare numai internă', () => {
-  for (const bad of ['//evil.ro', '/\\evil.ro', 'https://evil.ro', '', null]) assert.equal(safeNext(bad), '/');
+  for (const bad of ['/\t/evil.ro', '/\n/evil.ro', '/a\\evil.ro', '//evil.ro', '/\\evil.ro', 'https://evil.ro', '', null]) assert.equal(safeNext(bad), '/');
   assert.equal(safeNext('/huedin?x=1'), '/huedin?x=1');
 });
 test('numărul de zile se oprește la rezolvare', () => assert.equal(daysSince('2026-01-01T00:00:00Z', '2026-01-11T00:00:00Z'), 10));

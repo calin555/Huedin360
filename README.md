@@ -6,11 +6,12 @@ Platformă civică multi-oraș: hartă de sesizări, confirmări, petiții ofici
 
 | Ce | Cum a fost verificat |
 |---|---|
-| Migrații, RLS, roluri, separarea orașelor | 91 de teste, rulate în CI pe PostGIS real |
-| PDF, CSV, Excel, curățarea MP4, URL-uri, traduceri | 17 teste unitare |
+| Migrații, RLS, roluri, separarea orașelor | 108 teste, rulate în CI pe PostGIS real |
+| PDF, CSV, Excel, curățarea MP4, URL-uri, traduceri | 18 teste unitare |
 | Raportare, duplicate, comentarii, contestare, vot, abonare, administrare | rulate în Chromium peste baza locală, cu Next.js, clientul Supabase și Leaflet **înlocuite de imitații de test** |
+| Autentificarea: PKCE, cererea către Google, linkul pe email, sesiunea, ștergerea contului | `e2e/auth.spec.ts`, în CI, cu Supabase real pornit local. Pasul din interiorul Google se verifică manual, după configurare |
 | `npm install`, verificarea de tipuri, `next build` | trec în CI |
-| Tile-uri și gruparea markerelor, email prin Resend, push, realtime, autentificarea Supabase, modulul AI, codul QR, imaginile Open Graph | integrate, **neverificate** cu serviciile reale |
+| Tile-uri și gruparea markerelor, email prin Resend, push, realtime, modulul AI, codul QR, imaginile Open Graph | integrate, **neverificate** cu serviciile reale |
 
 ## Pornire
 
@@ -49,6 +50,21 @@ select cron.schedule('push', '* * * * *', $$ select net.http_get('https://DOMENI
 Vercel sau orice gazdă Node 22: variabilele din `.env.example`, `npm run build`, `npm start`. În spatele altui proxy decât Vercel, asigură-te că acesta suprascrie `x-real-ip`; de el depinde limitarea pe IP. Înainte de lansare, completează `NEXT_PUBLIC_OPERATOR_*` și cere unui jurist să verifice paginile legale.
 
 **Backup:** planul Supabase Pro include copii zilnice; Point in Time Recovery este opțional. Copiile bazei nu includ fișierele din Storage, deci salvează separat bucket-ul `media`. Testează o restaurare într-un proiect separat înainte de lansare.
+
+## Autentificare cu Google
+
+Butonul apare singur, în cel mult un minut, după ce Google este activat în Supabase. Nu sunt necesare variabile noi pe server: Client Secret stă numai în Supabase.
+
+1. **Google Cloud Console → Google Auth Platform**
+   - Branding: numele aplicației, email de asistență, pagina principală, `/confidentialitate`, `/termeni`, domeniul autorizat.
+   - Audience: External, apoi „Publish app” (în Testing intră numai utilizatorii adăugați manual).
+   - Data Access: numai `openid`, `userinfo.email`, `userinfo.profile`.
+   - Clients → Create client → Web application. Authorized JavaScript origins: `https://DOMENIU`. Authorized redirect URIs: `https://<ref>.supabase.co/auth/v1/callback`.
+2. **Supabase → Authentication → Sign In / Providers → Google**: activează, lipește Client ID și Client Secret.
+3. **Supabase → Authentication → URL Configuration**: Site URL `https://DOMENIU`, Redirect URLs `https://DOMENIU/auth/callback**`.
+4. La schimbarea domeniului: actualizează `NEXT_PUBLIC_SITE_URL`, originile din Google și URL-urile din Supabase.
+
+Decizii: numele din Google este privat și nu devine numele afișat; în petiție este doar o sugestie pe care cetățeanul o confirmă. Un cont creat prin email și unul Google cu aceeași adresă confirmată sunt unite de Supabase. Rolurile stau în `user_roles`, niciodată în metadatele contului. Cookie-urile sesiunii nu sunt HttpOnly, pentru că le folosește clientul Supabase din browser; protecția este CSP cu nonce, `Secure` și `SameSite=Lax`. Datele pentru petiții (`citizen_details`) sunt criptate și se citesc numai de titular.
 
 ## Petiții inteligente
 

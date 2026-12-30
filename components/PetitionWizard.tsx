@@ -6,24 +6,24 @@ import { compose, type Plan, type PlanRecipient } from '@/lib/petitions/text';
 import type { ReportDetail } from '@/lib/types';
 import { fmtDate } from '@/lib/util';
 import { post, useAction } from './client';
+import { emptyDetails, fromSaved, fullAddress, IdentityFields, isFilled, saveDetails, type Details, type SavedDetails } from './Identity';
 import { Button, buttonVariants, Card, Field, Icon, Input, Notice, Textarea } from './ui';
 
-/** Datele rămân numai în browser: până la închiderea filei, sau și după, dacă utilizatorul cere asta. */
-const read = (s: () => Storage, k: string) => { try { return JSON.parse(s().getItem(k) ?? 'null'); } catch { return null; } };
-const keep = (s: () => Storage, k: string, v: unknown) => { try { if (v) s().setItem(k, JSON.stringify(v)); else s().removeItem(k); } catch { /* stocare indisponibilă */ } };
-const local = () => localStorage, session = () => sessionStorage;
+/** Ciorna rămâne în filă până la trimitere sau ieșirea din cont; datele confirmate se salvează criptat în cont. */
+const read = (k: string) => { try { return JSON.parse(sessionStorage.getItem(k) ?? 'null'); } catch { return null; } };
+const keep = (k: string, v: unknown) => { try { if (v) sessionStorage.setItem(k, JSON.stringify(v)); else sessionStorage.removeItem(k); } catch { /* stocare indisponibilă */ } };
 
 export interface Followup { recipient: string; institution_id: string; registration_no: string; registered_on: string; due_on: string }
-export function PetitionWizard({ r, email, locale, followup }: { r: ReportDetail; email: string; locale: Locale; followup: Followup | null }) {
+export function PetitionWizard({ r, email, saved, google, locale, followup }: { r: ReportDetail; email: string; saved: SavedDetails | null; google: string; locale: Locale; followup: Followup | null }) {
   const t = translator(locale), router = useRouter(), { busy, error, run, setError } = useAction(locale), key = useRef('');
-  const [plan, setPlan] = useState<Plan | null>(null), [who, setWho] = useState({ name: '', address: '' }), [on, setOn] = useState<Record<string, boolean>>({}), [texts, setTexts] = useState<Record<string, { subject: string; body: string }>>({});
-  const [ok, setOk] = useState(false), [collective, setCollective] = useState(false), [copied, setCopied] = useState(''), [remember, setRemember] = useState(false);
-  const whoKey = `h360-who:${email}`, draftKey = `h360-draft:${email}:${r.id}:${followup?.recipient ?? ''}`, identity = useRef<HTMLFieldSetElement>(null);
+  const [plan, setPlan] = useState<Plan | null>(null), [who, setWho] = useState<Details>(saved ? fromSaved(saved) : { ...emptyDetails, name: google }), [on, setOn] = useState<Record<string, boolean>>({}), [texts, setTexts] = useState<Record<string, { subject: string; body: string }>>({});
+  const [ok, setOk] = useState(false), [collective, setCollective] = useState(false), [copied, setCopied] = useState(''), [store, setStore] = useState(!!saved);
+  const draftKey = `h360-draft:${email}:${r.id}:${followup?.recipient ?? ''}`, identity = useRef<HTMLFieldSetElement>(null);
   useEffect(() => {
     key.current = crypto.randomUUID();
-    const saved = read(local, whoKey), draft = read(session, draftKey) as { who: typeof who; on: typeof on; texts: typeof texts } | null;
-    if (saved) setRemember(true);
-    const w = draft?.who?.name ? draft.who : saved; if (w) setWho({ name: String(w.name ?? ''), address: String(w.address ?? '') });
+    const draft = read(draftKey) as { who: Details; on: typeof on; texts: typeof texts } | null;
+    try { localStorage.removeItem(`h360-who:${email}`); } catch { /* varianta veche, păstrată pe dispozitiv */ }
+    if (draft?.who && (!saved || isFilled({ ...emptyDetails, ...draft.who }))) setWho({ ...emptyDetails, ...draft.who });
     fetch(`/api/petitions/plan?report=${r.id}`).then(async (x) => { const j = await x.json(); if (!x.ok) throw new Error(j?.error); return j as Plan; }).then((p) => {
       const list = followup ? p.recipients.filter((x) => x.institution_id === followup.institution_id) : p.recipients;
       setPlan({ ...p, recipients: list });
@@ -32,21 +32,22 @@ export function PetitionWizard({ r, email, locale, followup }: { r: ReportDetail
     }).catch((e) => setError(t(errorKey(e.message))));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  useEffect(() => { if (plan) { keep(session, draftKey, { who, on, texts }); keep(local, whoKey, remember ? who : null); } }, [plan, who, on, texts, remember, whoKey, draftKey]);
+  useEffect(() => { if (plan) keep(draftKey, { who, on, texts }); }, [plan, who, on, texts, draftKey]);
   if (!plan) return error ? <Notice tone="error">{error}</Notice> : <p role="status">{t('pt.finding')}</p>;
-  const chosen = plan.recipients.filter((x) => on[x.institution_id]), filled = who.name.trim().length >= 5 && who.address.trim().length >= 8;
+  const chosen = plan.recipients.filter((x) => on[x.institution_id]), filled = isFilled(who), person = { name: who.name, address: fullAddress(who), phone: who.phone };
   const preview = (list: PlanRecipient[]) => {
     if (!filled) { setError(t('e.PETITIONER')); identity.current?.scrollIntoView({ behavior: 'smooth' }); identity.current?.querySelector('input')?.focus({ preventScroll: true }); return; }
     const w = window.open('', '_blank');   // deschis în gestul utilizatorului, altfel telefonul îl blochează
     return run(async () => {
-      const res = await fetch('/api/petitions/preview', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ report: r.public_id, ...who, recipients: list.map((x) => ({ institution: x.name, ...texts[x.institution_id] })) }) });
+      const res = await fetch('/api/petitions/preview', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ report: r.public_id, ...person, recipients: list.map((x) => ({ institution: x.name, ...texts[x.institution_id] })) }) });
       if (!res.ok) { w?.close(); throw new Error((await res.json().catch(() => null))?.error); }
       const url = URL.createObjectURL(await res.blob()); if (w) w.location.href = url; else location.href = url;
     });
   };
   const send = () => run(async () => {
-    const x = await post<{ number: string }>('/api/petitions', { report: r.id, ...who, key: key.current, collective, parent: followup?.recipient ?? null, approved: true, recipients: chosen.map((c) => ({ institution_id: c.institution_id, ...texts[c.institution_id] })) });
-    keep(session, draftKey, null); router.push(`/petitii/${x.number}`);
+    if (store) await saveDetails(who);
+    const x = await post<{ number: string }>('/api/petitions', { report: r.id, ...person, key: key.current, collective, parent: followup?.recipient ?? null, approved: true, recipients: chosen.map((c) => ({ institution_id: c.institution_id, ...texts[c.institution_id] })) });
+    keep(draftKey, null); router.push(`/petitii/${x.number}`);
   });
   return (
     <form method="post" className="space-y-7" onSubmit={(e) => { e.preventDefault(); if (!chosen.length) return setError(t('e.RECIPIENTS')); send(); }}>
@@ -66,10 +67,8 @@ export function PetitionWizard({ r, email, locale, followup }: { r: ReportDetail
           </div>); })}
       </fieldset>
       <fieldset ref={identity} className="scroll-mt-24 space-y-3"><legend className="font-display text-xl font-semibold">{t('pt.who')}</legend><p className="text-muted">{t('pt.whoHelp')}</p>
-        <Field label={t('sub.name')}><Input required minLength={5} maxLength={100} autoComplete="name" value={who.name} onChange={(e) => setWho({ ...who, name: e.target.value })} /></Field>
-        <Field label={t('sub.address')}><Input required minLength={8} maxLength={200} autoComplete="street-address" value={who.address} onChange={(e) => setWho({ ...who, address: e.target.value })} /></Field>
-        <p>{t('sub.email')}: <strong>{email}</strong></p>
-        <label className="flex items-start gap-3"><input type="checkbox" className="mt-1 size-6 shrink-0 accent-(--brand)" checked={remember} onChange={(e) => setRemember(e.target.checked)} /><span><strong>{t('pt.remember')}</strong><span className="block text-muted">{t('pt.rememberHelp')}</span></span></label></fieldset>
+        <IdentityFields value={who} onChange={setWho} email={email} google={saved ? undefined : google} locale={locale} />
+        <label className="flex items-start gap-3"><input type="checkbox" className="mt-1 size-6 shrink-0 accent-(--brand)" checked={store} onChange={(e) => setStore(e.target.checked)} /><span><strong>{t(saved ? 'id.update' : 'id.store')}</strong><span className="block text-muted">{t('id.storeHelp')}</span></span></label></fieldset>
       {chosen.length > 0 && <section className="space-y-3"><h2>{t('pt.texts')}</h2>{chosen.map((x) => { const v = texts[x.institution_id]!, up = (p: Partial<typeof v>) => setTexts({ ...texts, [x.institution_id]: { ...v, ...p } }); return (
         <details key={x.institution_id} open={chosen.length === 1} className="rounded-lg border border-line bg-surface p-4"><summary className="min-h-11 cursor-pointer font-display font-semibold">{x.name}</summary><div className="mt-2 space-y-3">
           <Field label={t('pt.subject')}><Input lang="ro" minLength={5} maxLength={200} value={v.subject} onChange={(e) => up({ subject: e.target.value })} /></Field>

@@ -1,0 +1,23 @@
+# Numai pentru Supabase local (`supabase start`) și testele din CI.
+# NU rula `supabase config push`: ar suprascrie setările proiectului de producție.
+project_id = "huedin360"
+
+[db]
+major_version = 17
+
+[auth]
+site_url = "http://localhost:3000"
+additional_redirect_urls = ["http://localhost:3000/auth/callback**"]
+
+[auth.email]
+enable_signup = true
+enable_confirmations = true
+max_frequency = "1s"
+
+[auth.rate_limit]
+email_sent = 100
+
+[auth.external.google]
+enabled = true
+client_id = "client-de-test.apps.googleusercontent.com"
+secret = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_SECRET)"

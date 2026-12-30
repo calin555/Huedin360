@@ -67,7 +67,7 @@ export interface PetitionRecipient {
 }
 export interface Petition {
   id: string; number: string; kind: 'individual' | 'collective' | 'followup'; mode: 'sandbox' | 'live'; collecting: boolean; created_at: string; signatures: number; report: Report; city_slug: string; recipients: PetitionRecipient[];
-  who?: { name: string; address: string; email: string } | null; history?: { status: PetitionStatus; note: string | null; actor: 'citizen' | 'institution' | 'system'; at: string; recipient_id: string | null }[];
+  who?: { name: string; address: string; email: string; phone?: string | null } | null; history?: { status: PetitionStatus; note: string | null; actor: 'citizen' | 'institution' | 'system'; at: string; recipient_id: string | null }[];
   responses?: { id: string; recipient_id: string | null; source: string; from_email: string | null; subject: string | null; body: string | null; suggested_no: string | null; suggested_date: string | null; confirmed: boolean; received_at: string }[];
   documents?: { id: string; kind: 'petition' | 'response'; name: string; recipient_id: string | null; response_id: string | null }[];
 }
