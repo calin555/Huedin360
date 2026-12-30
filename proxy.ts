@@ -3,7 +3,8 @@ import { NextResponse, type NextRequest } from 'next/server';
 
 /** Reîmprospătează sesiunea, aplică CSP cu nonce și respinge scrierile cross-site (CSRF). */
 export async function proxy(request: NextRequest) {
-  const isCron = request.nextUrl.pathname.startsWith('/api/cron/');
+  // Webhook-urile vin de la alt server și sunt autentificate prin semnătură.
+  const isCron = /^\/api\/(cron|webhooks)\//.test(request.nextUrl.pathname);
   if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method) && !isCron) {
     const origin = request.headers.get('origin');
     if (!origin || new URL(origin).host !== request.headers.get('host')) {

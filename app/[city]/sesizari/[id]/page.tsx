@@ -28,6 +28,7 @@ export default async function ReportPage({ params, searchParams }: P) {
   const p = await params, city = await getCity(p.city), r = await load(idFromSlug(p.id)), { locale, t } = await getI18n();
   if (!r || r.city_id !== city.id) notFound();
   const institutions = r.can_manage ? ((await (await serverClient()).from('institutions').select('id,name').eq('city_id', city.id).order('name')).data ?? []) as { id: string; name: string }[] : [];
+  const petitions = await rpc<{ sent: number; collective: { number: string; signatures: number }[] }>('report_petitions', { p_report: r.id });
   const days = daysSince(r.created_at, r.resolved_at), after = r.media.some((m) => m.phase === 'after');
   const facts: [string, string][] = [
     [t('r.reportedOn'), `${fmtDate(r.created_at, locale)}, ${t('r.by')} ${r.is_anonymous ? t('r.hiddenName') : r.author ?? t('common.deletedUser')}`],
@@ -56,7 +57,7 @@ export default async function ReportPage({ params, searchParams }: P) {
             /* eslint-disable-next-line @next/next/no-img-element */
             : <a href={mediaUrl(m.path)}><img src={mediaUrl(m.path)} alt={`${t(`r.${m.phase}`)}: ${r.category_ro}`} loading={i ? 'lazy' : 'eager'} className="max-h-[28rem] w-full rounded-lg object-cover" /></a>}
           <figcaption className="text-muted">{t(`r.${m.phase}`)}, {fmtDate(m.created_at, locale)}</figcaption></figure></li>))}</ul>}
-      <ReportActions r={r} url={siteUrl() + reportPath(city.slug, r)} locale={locale} />
+      <ReportActions r={r} url={siteUrl() + reportPath(city.slug, r)} path={reportPath(city.slug, r)} collective={petitions.collective} locale={locale} />
       <Card><h2 className="mb-2">{t('r.details')}</h2><dl className="divide-y divide-line">{facts.map(([k, v]) => <div key={k} className="grid gap-x-4 py-2 sm:grid-cols-[14rem_1fr]"><dt className="text-muted">{k}</dt><dd>{v}</dd></div>)}</dl>
         <a className="text-link mt-2 inline-flex min-h-11 items-center gap-1" href={`https://www.openstreetmap.org/?mlat=${r.lat}&mlon=${r.lng}#map=18/${r.lat}/${r.lng}`} target="_blank" rel="noopener noreferrer"><Icon name="map-pin" />{r.lat.toFixed(5)}, {r.lng.toFixed(5)}</a></Card>
       <section><h2 className="mb-3">{t('r.history')}</h2><ol className="ml-2 space-y-4 border-l-2 border-line pl-5">{r.history.map((h, i) => (

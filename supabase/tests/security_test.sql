@@ -15,9 +15,9 @@ create function t.u(e text) returns uuid language sql security definer as $$ sel
 select t.ok((select count(*)=9 from profiles),'profil creat automat la înscriere');
 insert into cities(slug,name,county,center_lat,center_lng,is_active) values('zalau','Zalău','Sălaj',47.18,23.06,true);
 insert into institutions(city_id,kind,name,email,is_verified) values (t.city('huedin'),'city_hall','Instituție de test','test@example.org',true),(t.city('zalau'),'city_hall','Altă instituție','z@example.org',true);
-insert into category_routing(city_id,category_id,institution_id) select t.city('huedin'),c.id,i.id from categories c,institutions i where c.key='pothole' and i.city_id=t.city('huedin');
+insert into category_routing(city_id,category_id,institution_id) select t.city('huedin'),c.id,i.id from categories c,institutions i where c.key='pothole' and i.name='Instituție de test';
 insert into user_roles(user_id,role,city_id,institution_id) values (t.u('mod'),'moderator',t.city('huedin'),null),(t.u('adm'),'city_admin',t.city('huedin'),null),(t.u('adm2'),'city_admin',t.city('zalau'),null),
- (t.u('super'),'super_admin',null,null),(t.u('rep'),'institution_rep',t.city('huedin'),(select id from institutions where city_id=t.city('huedin')));
+ (t.u('super'),'super_admin',null,null),(t.u('rep'),'institution_rep',t.city('huedin'),(select id from institutions where name='Instituție de test'));
 insert into storage.objects select 'media',t.u('ana')||'/a.webp';
 
 set role anon;
@@ -56,27 +56,18 @@ select t.act('dan@t.ro'); select t.ok((select count(*)=0 from notifications wher
 select t.act('adm2@t.ro');
 select t.fails($$select change_status(t.rid(1),'in_review')$$,'FORBIDDEN','administratorul altui oraș nu are acces');
 with x as (update institutions set name='hack' where city_id=t.city('huedin') returning 1) select t.ok((select count(*)=0 from x),'instituțiile altui oraș nemodificabile');
-select t.fails($$insert into category_routing(city_id,category_id,institution_id) select t.city('zalau'),(select id from categories limit 1),(select id from institutions where city_id=t.city('huedin'))$$,'CROSS_CITY','rutare către alt oraș respinsă');
+select t.fails($$insert into category_routing(city_id,category_id,institution_id) select t.city('zalau'),(select id from categories limit 1),(select id from institutions where name='Instituție de test')$$,'CROSS_CITY','rutare către alt oraș respinsă');
 select t.fails($$update cities set official_partnership=true where slug='zalau'$$,'FORBIDDEN','parteneriatul oficial: doar superadmin');
 select t.act('mod@t.ro');
 select t.fails($$select change_status(t.rid(1),'submitted')$$,'NOT_SUBMITTED','„Transmisă” imposibil fără transmitere reală');
 select t.fails($$select change_status(t.rid(1),'rejected','nu')$$,'REASON_REQUIRED','respingerea cere motiv');
 select t.ok((select count(*)=0 from audit_log),'moderatorul nu vede auditul');
 select t.act('bela@t.ro');
-select t.fails($$select begin_submission(t.rid(1),'Bela Test','Str. X nr. 1','b@t.ro')$$,'FORBIDDEN','doar autorul transmite oficial');
-select t.act('ana@t.ro');
-select t.fails($$select begin_submission(t.rid(1),'','','')$$,'PETITIONER','petiția cere identificarea petiționarului');
-create temp table s as select begin_submission(t.rid(1),'Ana Test','Str. Horea nr. 1','ana@t.ro') j;
-select t.ok((select status='confirmed' from reports),'statusul nu se schimbă înainte de trimitere'); grant all on s to service_role;
-reset role; set role service_role; select t.act('nimeni');
-select finish_submission((j->>'submission_id')::uuid,false,null,'smtp down') from s \g /dev/null
-reset role; set role authenticated; select t.act('ana@t.ro');
-select t.ok((select status='confirmed' and submitted_at is null from reports),'eșecul emailului nu marchează transmisă');
-create temp table s2 as select begin_submission(t.rid(1),'Ana Test','Str. Horea nr. 1','ana@t.ro') j; grant all on s2 to service_role;
-reset role; set role service_role; select t.act('nimeni');
-select finish_submission((j->>'submission_id')::uuid,true,'msg_1',null) from s2 \g /dev/null
-reset role; set role authenticated; select t.act('mod@t.ro');
-select t.ok((select status='submitted' and submitted_at is not null from reports),'transmisă după acceptul furnizorului');
+select t.fails($$select begin_submission(t.rid(1),'Bela Test','Str. X nr. 1','b@t.ro')$$,'permission denied','vechiul flux de transmitere este închis');
+reset role; insert into official_submissions(report_id,institution_id,channel,state,sent_at,provider_message_id) values (t.rid(1),(select id from institutions where name='Instituție de test'),'email','sent',now(),'msg_1'); set role authenticated;
+select t.act('mod@t.ro'); select change_status(t.rid(1),'submitted') \g /dev/null
+select t.act('mod@t.ro');
+select t.ok((select status='submitted' and submitted_at is not null from reports),'transmisă numai cu dovadă');
 select t.ok((select count(*)=0 from official_submissions),'moderatorul nu vede identitatea petiționarului');
 select t.act('rep@t.ro');
 select respond_official(t.rid(1),'Lucrarea este programată.','1234/2026') \g /dev/null
@@ -119,7 +110,6 @@ select t.ok(jsonb_array_length(export_my_data()->'reports')>=1,'export GDPR');
 reset role;
 delete from auth.users where email='ana@t.ro';
 select t.ok((select author_id is null from reports where id=t.rid(1)),'ștergerea contului anonimizează sesizarea');
-select t.ok((select bool_and(petitioner_name is null) from official_submissions),'ștergerea contului șterge identitatea petiționarului');
 \pset footer off
 \pset tuples_only on
 select case when ok then '  ok   ' else ' FAIL  ' end||name from t.log;

@@ -60,6 +60,18 @@ export interface Investment {
   funding_source: string | null; contractor: string | null; starts_on: string | null; due_on: string | null; progress: number | null;
   delay_note: string | null; source_url: string; document_urls: string[]; is_published: boolean; updated_at: string;
 }
+export type PetitionStatus = 'collecting' | 'generated' | 'approved' | 'sending' | 'sent' | 'delivered' | 'registered' | 'redirected' | 'in_review' | 'answered' | 'resolved' | 'failed';
+export interface PetitionRecipient {
+  id: string; institution_id: string; institution: string; to_email: string; role: string; reason: string; legal: string | null; subject: string; body: string; status: PetitionStatus; registration_no: string | null; registered_on: string | null; due_on: string | null;
+  answered_on: string | null; department_id: string | null; days_left: number | null; overdue: boolean; sent_at: string | null; delivered_at: string | null; actual_to: string | null; message_id: string | null; extended: boolean; has_followup: boolean;
+}
+export interface Petition {
+  id: string; number: string; kind: 'individual' | 'collective' | 'followup'; mode: 'sandbox' | 'live'; collecting: boolean; created_at: string; signatures: number; report: Report; city_slug: string; recipients: PetitionRecipient[];
+  who?: { name: string; address: string; email: string } | null; history?: { status: PetitionStatus; note: string | null; actor: 'citizen' | 'institution' | 'system'; at: string; recipient_id: string | null }[];
+  responses?: { id: string; recipient_id: string | null; source: string; from_email: string | null; subject: string | null; body: string | null; suggested_no: string | null; suggested_date: string | null; confirmed: boolean; received_at: string }[];
+  documents?: { id: string; kind: 'petition' | 'response'; name: string; recipient_id: string | null; response_id: string | null }[];
+}
+export interface InstitutionStat { name: string; sent: number; registered: number; answered: number; avg_days: number | null; overdue: number; resolved: number; unresolved: number; judged: number; index: number | null; monthly: { month: string; n: number }[] }
 interface Bucket { total: number; resolved: number }
 export interface Stats {
   total: number; active: number; resolved: number; rejected: number; over30: number; over60: number; over90: number;

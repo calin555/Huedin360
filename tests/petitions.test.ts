@@ -1,0 +1,47 @@
+import assert from 'node:assert/strict';
+import { createHmac } from 'node:crypto';
+import { test } from 'node:test';
+import { classify, pickRoad } from '../lib/petitions/road';
+import { compose, extractRegistration, PETITION_ADDRESS } from '../lib/petitions/text';
+import { verifySvix } from '../lib/petitions/webhook';
+import type { Report } from '../lib/types';
+
+test('clasa drumului nu este confundată cu administratorul', () => {
+  const dn = { highway: 'primary', ref: 'DN1' };
+  assert.equal(classify(dn, 1, false).administrator, 'national');              // oraș
+  assert.equal(classify(dn, 1, true).administrator, 'unknown');                // municipiu: depinde de intravilan
+  assert.equal(classify({ highway: 'primary', ref: 'DN 1R;DN 1' }, 1, false).road_class, 'national');
+  assert.equal(classify({ highway: 'secondary', ref: 'DJ103K' }, 1, false).certainty, 'medium');
+  assert.equal(classify({ highway: 'tertiary', ref: 'DC 5' }, 1, false).administrator, 'local');
+  assert.equal(classify({ highway: 'residential', name: 'Strada Câmpului' }, 1, false).administrator, 'local');
+  assert.equal(classify({ highway: 'service', access: 'private' }, 1, false).administrator, 'private');
+  assert.equal(classify({ highway: 'primary' }, 1, false).administrator, 'unknown');
+  assert.equal(classify(null, null, false).administrator, 'unknown');
+});
+test('cel mai apropiat drum câștigă, iar intersecțiile scad certitudinea', () => {
+  const line = (id: number, lat: number, tags: object) => ({ id, tags, geometry: [{ lat, lon: 23.03 }, { lat, lon: 23.04 }] });
+  const dn = line(1, 46.8667, { highway: 'primary', ref: 'DN1' });
+  assert.equal(pickRoad([line(2, 46.8669, { highway: 'residential' }), dn], 46.86671, 23.035, false).osm_way, 1);
+  assert.equal(pickRoad([dn, line(3, 46.86672, { highway: 'residential' })], 46.8667, 23.035, false).certainty, 'medium');
+  assert.equal(pickRoad([line(4, 46.8667, { highway: 'footway' }), line(5, 46.86675, { highway: 'residential' })], 46.8667, 23.035, false).osm_way, 5);
+});
+test('numărul și data de înregistrare din răspunsuri', () => {
+  assert.deepEqual(extractRegistration('Petiția a fost înregistrată cu nr. 1234/30.12.2026.'), { no: '1234', date: '2026-12-30' });
+  assert.deepEqual(extractRegistration('Număr de înregistrare: 9478/2026 din data de 5.01.2026'), { no: '9478/2026', date: '2026-01-05' });
+  assert.deepEqual(extractRegistration('Vă mulțumim pentru mesaj.'), { no: null, date: null });
+});
+test('petiția conține solicitările obligatorii și revenirea citează numărul', () => {
+  const r = { category: 'pothole', category_ro: 'Gropi în asfalt', street: 'Strada Horea', description: 'Groapă adâncă' } as Report, x = { reason: 'Drum național.', legal: 'OG nr. 43/1997, art. 21', role: 'primary' as const };
+  const p = compose(r, x); for (const w of ['Groapă adâncă', 'numărului și a datei de înregistrare', 'răspuns scris', 'OG nr. 43/1997, art. 21']) assert.ok(p.body.includes(w), w);
+  assert.ok(!compose(r, { ...x, legal: null }).body.includes('Temei:'));
+  assert.ok(compose(r, x, { registration_no: '55', registered_on: '1 ian. 2026', due_on: '31 ian. 2026' }).subject.startsWith('Revenire la petiția nr. 55'));
+});
+test('webhook: semnătură, falsificare și vechime', () => {
+  const secret = 'whsec_' + Buffer.from('cheie').toString('base64'), body = '{"a":1}', now = 1_800_000_000_000, ts = String(now / 1000);
+  const signature = 'v1,' + createHmac('sha256', 'cheie').update(`id.${ts}.${body}`).digest('base64');
+  assert.ok(verifySvix(body, { id: 'id', timestamp: ts, signature }, secret, now));
+  assert.ok(!verifySvix(body + ' ', { id: 'id', timestamp: ts, signature }, secret, now));
+  assert.ok(!verifySvix(body, { id: 'id', timestamp: ts, signature }, secret, now + 600_000));
+  assert.ok(!verifySvix(body, { id: 'id', timestamp: null, signature }, secret, now));
+});
+test('adresa de răspuns a petiției', () => assert.equal(PETITION_ADDRESS.exec('<petitii+hd360-000123-0a1b2c3d4e@x.ro>')?.[1], 'hd360-000123'));
