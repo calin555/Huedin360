@@ -12,5 +12,5 @@ else
   echo "Mod: SHIM (fără PostGIS) — geografia este doar aproximată"; run -f supabase/tests/postgis_shim.sql
   for f in supabase/migrations/*.sql; do sed -E 's/create extension if not exists postgis[^;]*;//; s/(geometry|geography)\([A-Za-z]+,4326\)/\1/g; /using gist/d' "$f" | run; done
 fi
-run -f supabase/tests/security_test.sql; run -f supabase/tests/petitions_test.sql
+run -f supabase/tests/security_test.sql; run -f supabase/tests/petitions_test.sql; run -f supabase/tests/accounts_test.sql
 [ -n "$KEEP" ] || psql -qd postgres -c "drop database $DB"

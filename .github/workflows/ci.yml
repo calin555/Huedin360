@@ -27,3 +27,25 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: npm run test:db
+  auth:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env: { SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_SECRET: numai-pentru-test, NEXT_PUBLIC_SITE_URL: 'http://localhost:3000' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: supabase/setup-cli@v1
+        with: { version: latest }
+      - run: supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,realtime
+      - run: |
+          supabase status -o json > status.json
+          node -e "const s=JSON.parse(require('fs').readFileSync('status.json'));console.log('NEXT_PUBLIC_SUPABASE_URL='+s.API_URL+'\nNEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY='+(s.PUBLISHABLE_KEY||s.ANON_KEY)+'\nSUPABASE_SECRET_KEY='+(s.SECRET_KEY||s.SERVICE_ROLE_KEY)+'\nE2E_MAIL_URL='+(s.MAILPIT_URL||s.INBUCKET_URL))" >> "$GITHUB_ENV"
+          rm status.json
+      - run: npm install
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test e2e/auth.spec.ts
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with: { name: playwright, path: test-results }

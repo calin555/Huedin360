@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { translator, type Locale } from '@/lib/i18n/messages';
 import type { Comment } from '@/lib/types';
 import { fmtDateTime } from '@/lib/util';
@@ -10,8 +10,10 @@ import { Button, Icon, Notice, Textarea } from './ui';
 export function Comments({ report, proposal, initial, locale }: { report?: string; proposal?: string; initial: Comment[]; locale: Locale }) {
   const t = translator(locale), { busy, error, run } = useAction(locale);
   const [list, setList] = useState(initial), [body, setBody] = useState(''), [parent, setParent] = useState<string | null>(null);
+  const key = `h360-comment:${report ?? proposal}`;
+  useEffect(() => { try { const d = JSON.parse(sessionStorage.getItem(key) ?? 'null'); if (d) { setBody(d.body); setParent(d.parent); sessionStorage.removeItem(key); } } catch { /* stocare indisponibilă */ } }, [key]);
   const form = (
-    <form method="post" className="space-y-2" onSubmit={(e) => { e.preventDefault(); run(async () => { setList(await call<Comment[]>('add_comment', { p_report: report ?? null, p_proposal: proposal ?? null, p_body: body, p_parent: parent })); setBody(''); setParent(null); }); }}>
+    <form method="post" className="space-y-2" onSubmit={(e) => { e.preventDefault(); run(async () => { try { sessionStorage.setItem(key, JSON.stringify({ body, parent })); } catch { /* idem */ } setList(await call<Comment[]>('add_comment', { p_report: report ?? null, p_proposal: proposal ?? null, p_body: body, p_parent: parent })); setBody(''); setParent(null); try { sessionStorage.removeItem(key); } catch { /* idem */ } }); }}>
       <Textarea aria-label={t('c.placeholder')} placeholder={t('c.placeholder')} value={body} maxLength={1000} onChange={(e) => setBody(e.target.value)} />
       <div className="flex gap-2"><Button type="submit" disabled={busy || body.trim().length < 2}>{t('c.send')}</Button>{parent && <Button variant="ghost" onClick={() => setParent(null)}>{t('common.cancel')}</Button>}</div>
       {error && <Notice tone="error">{error}</Notice>}

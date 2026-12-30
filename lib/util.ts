@@ -17,4 +17,6 @@ export const fmtDate = (iso: string, l: Locale) => new Intl.DateTimeFormat(l, { 
 export const fmtDateTime = (iso: string, l: Locale) => new Intl.DateTimeFormat(l, { dateStyle: 'medium', timeStyle: 'short', timeZone: TZ }).format(new Date(iso));
 export const fmtNum = (n: number, l: Locale) => new Intl.NumberFormat(l).format(n);
 /** Numai căi relative interne: previne open redirect. */
-export const safeNext = (v: string | null | undefined) => (v && /^\/(?![/\\])/.test(v) ? v : '/');
+/** Browser încorporat într-o aplicație: Google blochează acolo OAuth (disallowed_useragent). */
+export const isInAppBrowser = (ua: string) => /FBAN|FBAV|FB_IAB|Instagram|Messenger|TikTok|musical_ly|Snapchat|Line\/|; wv\)/i.test(ua);
+export const safeNext = (v: string | null | undefined) => (v && /^\/(?![/\\])/.test(v) && !/[\u0000-\u001f\\]/.test(v) ? v : '/');

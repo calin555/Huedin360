@@ -1,8 +1,10 @@
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { Page } from '@/components/Page';
+import type { SavedDetails } from '@/components/Identity';
 import { PetitionWizard } from '@/components/PetitionWizard';
 import { ReportCard } from '@/components/ReportCard';
+import { accountInfo } from '@/lib/auth';
 import { getCity, getUser, rpc } from '@/lib/data';
 import { getI18n } from '@/lib/i18n/server';
 import { OPEN_STATUSES, type ReportDetail } from '@/lib/types';
@@ -14,5 +16,6 @@ export default async function PetitionPage({ params }: { params: Promise<{ city:
   if (!r || r.city_id !== city.id) notFound();
   if (!user) redirect(`/autentificare?next=${encodeURIComponent(`${reportPath(city.slug, r)}/petitie`)}`);
   if (!OPEN_STATUSES.includes(r.status)) redirect(reportPath(city.slug, r));
-  return <Page t={t}><h1>{t('sub.title')}</h1><ReportCard r={r} city={city.slug} locale={locale} /><PetitionWizard r={r} email={user.email ?? ''} locale={locale} followup={null} /></Page>;
+  const saved = await rpc<SavedDetails | null>('my_details');
+  return <Page t={t}><h1>{t('sub.title')}</h1><ReportCard r={r} city={city.slug} locale={locale} /><PetitionWizard r={r} email={user.email ?? ''} saved={saved} google={accountInfo(user).name} locale={locale} followup={null} /></Page>;
 }

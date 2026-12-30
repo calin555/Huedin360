@@ -8,7 +8,7 @@ import { serviceClient } from '../supabase/server';
 import type { City, ReportDetail } from '../types';
 import { fmtDate, mediaUrl, reportPath, siteUrl } from '../util';
 
-export interface Who { name: string; address: string; email: string }
+export interface Who { name: string; address: string; email: string; phone?: string | null }
 interface Photo { data: Buffer; width: number; height: number }
 export async function loadPhotos(r: ReportDetail): Promise<Photo[]> {
   const list = await Promise.all(r.media.filter((m) => m.kind === 'image').slice(0, 4).map(async (m) => {
@@ -34,7 +34,7 @@ function drawPetition(doc: Pdf, p: PetitionDoc) {
   doc.text(`Către: ${p.institution}`, { bold: true, size: 13, gap: 2 });
   if (p.address) doc.text(p.address, { gap: 8 });
   doc.text(`Subiect: ${p.subject}`, { bold: true }); doc.rule();
-  doc.text(`Petiționar: ${p.who.name}\nAdresa de corespondență: ${p.who.address}\nEmail: ${p.who.email}`, { gap: 12 });
+  doc.text(`Petiționar: ${p.who.name}\nAdresa de corespondență: ${p.who.address}\nEmail: ${p.who.email}${p.who.phone ? `\nTelefon: ${p.who.phone}` : ''}`, { gap: 12 });
   doc.text(p.body, { gap: 12 });
   doc.text('Locul și data constatării', { bold: true, size: 12, gap: 3 });
   doc.text([`Adresa: ${r.street ? `${r.street}, ` : ''}${p.city.name}, județul ${p.city.county}`, `Coordonate GPS: ${r.lat.toFixed(6)}, ${r.lng.toFixed(6)}`, `Hartă: https://www.openstreetmap.org/?mlat=${r.lat.toFixed(6)}&mlon=${r.lng.toFixed(6)}`,
@@ -78,7 +78,7 @@ export async function dispatch(petitionId: string) {
       messageId = await sendEmail({
         to, cc: test ? undefined : p.who.email, replyTo: [...(inbound ? [`petitii+${p.number.toLowerCase()}-${p.token}@${inbound}`] : []), p.who.email],
         fromName: `${p.who.name} prin Huedin360`, idempotencyKey: x.id, subject: `${test ? '[TEST] ' : ''}${x.subject} [${p.number}]`,
-        text: `${test ? `ACESTA ESTE UN TEST. În modul real, mesajul ar fi ajuns la ${x.institution} (${x.to}).\n\n` : ''}Bună ziua,\n\n${x.body}\n\nPetiția completă, cu datele de identificare, locul și fotografiile, este atașată în format PDF.\n\nCu respect,\n${p.who.name}\n${p.who.address}\n${p.who.email}\n\nReferință: ${p.number}`,
+        text: `${test ? `ACESTA ESTE UN TEST. În modul real, mesajul ar fi ajuns la ${x.institution} (${x.to}).\n\n` : ''}Bună ziua,\n\n${x.body}\n\nPetiția completă, cu datele de identificare, locul și fotografiile, este atașată în format PDF.\n\nCu respect,\n${p.who.name}\n${p.who.address}\n${p.who.email}${p.who.phone ? `\n${p.who.phone}` : ''}\n\nReferință: ${p.number}`,
         attachments: [{ filename: name, content: pdf }],
       });
     } catch (e) { problem = e instanceof Error ? e.message : String((e as { message?: string })?.message ?? e); console.error(p.number, problem); }

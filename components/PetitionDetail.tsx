@@ -6,6 +6,7 @@ import { translator, type Locale } from '@/lib/i18n/messages';
 import type { Petition, PetitionRecipient } from '@/lib/types';
 import { fmtDate, fmtDateTime } from '@/lib/util';
 import { call, post, useAction } from './client';
+import { emptyDetails, fromSaved, fullAddress, IdentityFields, isFilled, type Details, type SavedDetails } from './Identity';
 import { Button, buttonVariants, Card, Field, Icon, Input, Notice, Textarea } from './ui';
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -65,12 +66,12 @@ function ConfirmResponse({ s, p, locale }: { s: NonNullable<Petition['responses'
     <div className="grid grid-cols-2 gap-2"><Field label={t('r.regno')}><Input value={no} onChange={(e) => setNo(e.target.value)} /></Field><Field label={t('pd.regDate')}><Input type="date" max={today()} value={date} onChange={(e) => setDate(e.target.value)} /></Field></div>
     <label className="flex min-h-11 items-center gap-3"><input type="checkbox" className="size-6 accent-(--brand)" checked={answer} onChange={(e) => setAnswer(e.target.checked)} />{t('ps.answered')}</label>{error && <Notice tone="error">{error}</Notice>}<Button type="submit" disabled={busy}>{t('pd.confirmResp')}</Button></form>;
 }
-export function SignForm({ number, signed, mine, count, locale }: { number: string; signed: boolean; mine: boolean; count: number; locale: Locale }) {
-  const t = translator(locale), router = useRouter(), { busy, error, run } = useAction(locale), [who, setWho] = useState({ name: '', address: '' }), [ok, setOk] = useState(false), [n, setN] = useState(count);
+export function SignForm({ email, saved, google, number, signed, mine, count, locale }: { email: string; saved: SavedDetails | null; google: string; number: string; signed: boolean; mine: boolean; count: number; locale: Locale }) {
+  const t = translator(locale), router = useRouter(), { busy, error, run } = useAction(locale), [who, setWho] = useState<Details>(saved ? fromSaved(saved) : { ...emptyDetails, name: google }), [ok, setOk] = useState(false), [n, setN] = useState(count);
   if (signed) return <div className="space-y-2"><Notice>{t('pt.signed')} ({n})</Notice>{!mine && <Button variant="ghost" disabled={busy} onClick={() => run(async () => { await call('unsign_petition', { p_number: number }); router.refresh(); })}>{t('pt.unsign')}</Button>}</div>;
-  return <form method="post" className="space-y-3" onSubmit={(e) => { e.preventDefault(); run(async () => { setN(await call<number>('sign_petition', { p_number: number, p_name: who.name, p_address: who.address })); router.refresh(); }); }}>
-    <Field label={t('sub.name')}><Input required minLength={5} autoComplete="name" value={who.name} onChange={(e) => setWho({ ...who, name: e.target.value })} /></Field><Field label={t('sub.address')}><Input required minLength={8} autoComplete="street-address" value={who.address} onChange={(e) => setWho({ ...who, address: e.target.value })} /></Field>
-    <label className="flex items-start gap-3"><input type="checkbox" required className="mt-1 size-6 shrink-0 accent-(--brand)" checked={ok} onChange={(e) => setOk(e.target.checked)} />{t('pt.signConsent')}</label>{error && <Notice tone="error">{error}</Notice>}<Button type="submit" className="w-full" disabled={busy || !ok}>{t('pt.sign')}</Button></form>;
+  return <form method="post" className="space-y-3" onSubmit={(e) => { e.preventDefault(); run(async () => { setN(await call<number>('sign_petition', { p_number: number, p_name: who.name, p_address: fullAddress(who) })); router.refresh(); }); }}>
+    <IdentityFields value={who} onChange={setWho} email={email} google={saved ? undefined : google} locale={locale} phone={false} />
+    <label className="flex items-start gap-3"><input type="checkbox" required className="mt-1 size-6 shrink-0 accent-(--brand)" checked={ok} onChange={(e) => setOk(e.target.checked)} />{t('pt.signConsent')}</label>{error && <Notice tone="error">{error}</Notice>}<Button type="submit" className="w-full" disabled={busy || !ok || !isFilled(who)}>{t('pt.sign')}</Button></form>;
 }
 export function DepartmentSelect({ x, options }: { x: PetitionRecipient; options: { id: string; name: string }[] }) {
   const { run, error } = useAction('ro'), [v, setV] = useState(x.department_id ?? '');

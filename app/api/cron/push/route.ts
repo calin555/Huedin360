@@ -18,10 +18,12 @@ export const GET = handle(async (req: Request) => {
   if (!rows.length) return Response.json({ sent: 0 });
   const users = [...new Set(rows.map((r) => r.user_id))];
   const [{ data: subs }, { data: profiles }] = await Promise.all([
-    db.from('push_subscriptions').select('*').in('user_id', users), db.from('profiles').select('id,locale').in('id', users)]);
+    db.from('push_subscriptions').select('*').in('user_id', users), db.from('profiles').select('id,locale,notify_status,notify_petitions').in('id', users)]);
   let sent = 0;
   for (const n of rows) {
-    const l = (profiles as { id: string; locale: string }[] | null)?.find((p) => p.id === n.user_id)?.locale;
+    const pref = (profiles as { id: string; locale: string; notify_status: boolean; notify_petitions: boolean }[] | null)?.find((p) => p.id === n.user_id), l = pref?.locale;
+    // Alertele au abonamentul lor; restul respectă preferințele din Profil.
+    if (pref && ((n.kind === 'petition' && !pref.notify_petitions) || (['status', 'investment'].includes(n.kind) && !pref.notify_status))) continue;
     const locale = isLocale(l) ? l : 'ro', t = translator(locale), p = n.payload;
     const msg = n.kind === 'alert'
       ? { title: t(`at.${p.type}` as MsgKey), body: `${p.title} (${t(p.official ? 'al.official' : 'al.citizen')})` }

@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
+import { cookieOptions } from './lib/supabase/cookies';
 
 /** Reîmprospătează sesiunea, aplică CSP cu nonce și respinge scrierile cross-site (CSRF). */
 export async function proxy(request: NextRequest) {
@@ -33,6 +34,7 @@ export async function proxy(request: NextRequest) {
 
   let response = NextResponse.next({ request: { headers } });
   const supabase = createServerClient(supabaseUrl, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
+    cookieOptions,
     cookies: {
       getAll: () => request.cookies.getAll(),
       setAll: (list) => {

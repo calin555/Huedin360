@@ -70,7 +70,7 @@ export function ReportForm({ city, categories, locale, signedIn, ai, investment 
     if (!d.pos) return setError(t('e.LOCATION'));
     if (d.text.trim().length < 5) return setError(t('e.DESCRIPTION'));
     return run(async () => {
-      if (!signedIn) { await draftSet(key, d); router.push(`/autentificare?next=${encodeURIComponent(`/${city.slug}/raporteaza?continua=1`)}`); return; }
+      if (!signedIn) { await draftSet(key, d); router.push(`/autentificare?next=${encodeURIComponent(`/${city.slug}/raporteaza?continua=1${investment ? `&investitie=${investment}` : ''}`)}`); return; }
       const send = async (b: Blob, fn: () => Promise<string>) => { const had = uploaded.current.get(b); if (had) return had; const p = await fn(); uploaded.current.set(b, p); return p; };
       const images = await Promise.all(d.photos.map((b) => send(b, () => uploadImage(b))));
       const videos = d.video ? [await send(d.video, () => uploadVideo(d.video!))] : [];
