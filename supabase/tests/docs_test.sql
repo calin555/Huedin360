@@ -38,3 +38,11 @@ reset role;
 select case when ok then '  ok   ' else ' FAIL  ' end||name from t.log;
 select count(*) filter (where ok)||' trecute, '||count(*) filter (where not ok)||' eșuate' from t.log;
 do $$ begin if exists(select 1 from t.log where not ok) then raise exception 'teste eșuate'; end if; end $$;
+-- Anunțul către administrator: o singură rezervare, oprit când adresa lipsește, inaccesibil cetățenilor
+do $$ declare n int; rid text := (select public_id from reports where not is_hidden limit 1); begin
+  delete from report_alerts; update platform_settings set value='' where key='report_alert_email';
+  if claim_report_alerts(rid)<>'[]' then raise exception 'ESEC alertă fără adresă'; end if;
+  update platform_settings set value='a@b.ro' where key='report_alert_email';
+  if jsonb_array_length(claim_report_alerts(rid))<>1 or jsonb_array_length(claim_report_alerts(rid))<>0 then raise exception 'ESEC alertă dublă'; end if;
+  if has_function_privilege('authenticated','claim_report_alerts(text)','execute') or has_function_privilege('anon','claim_report_alerts(text)','execute') or has_table_privilege('authenticated','report_alerts','select') then raise exception 'ESEC alertă: drepturi'; end if;
+  raise notice 'ok   alertă la sesizare nouă'; end $$;
