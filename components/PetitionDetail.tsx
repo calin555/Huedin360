@@ -24,10 +24,11 @@ export function RecipientActions({ x, number, locale, portal }: { x: PetitionRec
         <Field label={t('pd.respText')}><Textarea value={text} onChange={(e) => setText(e.target.value)} /></Field><Field label={t('pd.file')}><input type="file" accept="application/pdf,image/*" className="min-h-12 w-full" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></Field><p className="text-muted">{t('pd.private')}</p><Button type="submit" disabled={busy}>{t('common.add')}</Button></form></details>}
       {x.due_on && !x.extended && !x.answered_on && <form method="post" className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); act(() => call('extend_deadline', { p_recipient: x.id, p_days: +days })); }}><div className="flex-1"><Field label={t('pd.extend')}><Input type="number" min={1} max={30} value={days} onChange={(e) => setDays(e.target.value)} /></Field></div><Button type="submit" variant="outline" disabled={busy}>{t('common.save')}</Button></form>}
       <div className="flex flex-wrap gap-2">
-        {x.status !== 'in_review' && !x.answered_on && x.status !== 'resolved' && <Button size="sm" variant="outline" disabled={busy} onClick={() => act(() => call('set_recipient_status', { p_recipient: x.id, p_status: 'in_review' }))}>{t('pd.review')}</Button>}
+        {x.status !== 'in_review' && !x.answered_on && !['resolved', 'unresolved'].includes(x.status) && <Button size="sm" variant="outline" disabled={busy} onClick={() => act(() => call('set_recipient_status', { p_recipient: x.id, p_status: 'in_review' }))}>{t('pd.review')}</Button>}
         {x.status !== 'redirected' && !x.answered_on && x.status !== 'resolved' && <Button size="sm" variant="outline" disabled={busy} onClick={() => act(() => call('set_recipient_status', { p_recipient: x.id, p_status: 'redirected' }))}>{t('pd.redirected')}</Button>}
         {x.status !== 'resolved' && <Button size="sm" variant="outline" disabled={busy} onClick={() => act(() => call('set_recipient_status', { p_recipient: x.id, p_status: 'resolved' }))}><Icon name="check" />{t('pd.solved')}</Button>}
         {!portal && x.overdue && !x.has_followup && <Link href={`/petitii/${number}?revenire=${x.id}`} className={buttonVariants({ size: 'sm' })}>{t('pd.followup')}</Link>}
+        {!portal && x.status !== 'resolved' && x.status !== 'unresolved' && (x.answered_on || x.overdue) && <Button size="sm" variant="outline" disabled={busy} onClick={() => act(() => call('set_recipient_status', { p_recipient: x.id, p_status: 'unresolved' }))}>{t('pd.unsolved')}</Button>}
       </div>{error && <Notice tone="error">{error}</Notice>}
     </div>);
 }
@@ -35,7 +36,7 @@ export function RecipientFacts({ x, locale }: { x: PetitionRecipient; locale: Lo
   const t = translator(locale), rows: [string, string][] = [
     [t('pd.sentTo'), x.actual_to ?? x.to_email], [t('pd.sentOn'), x.sent_at ? fmtDateTime(x.sent_at, locale) : '–'], [t('pd.delivery'), x.delivered_at ? fmtDateTime(x.delivered_at, locale) : t('pd.notYet')],
     [t('r.regno'), x.registration_no ?? t('r.none')], [t('pd.regDate'), x.registered_on ? fmtDate(x.registered_on, locale) : '–'],
-    [t('pd.due'), x.due_on ? `${fmtDate(x.due_on, locale)}${!x.answered_on && x.days_left !== null && x.days_left >= 0 ? ` (${x.days_left} ${t('pd.left')})` : ''}` : t('pd.noDue')]];
+    [t('pd.due'), x.due_on ? `${fmtDate(x.due_on, locale)}${!x.answered_on && x.days_left !== null && x.days_left >= 0 ? ` (${x.days_left} ${t('pd.left')})` : ''}` : t('pd.noDue')], ...(x.extended ? [[t('pd.extended'), `${x.extension_days ?? ''} ${t('pd.days')}`] as [string, string]] : [])];
   return <dl className="divide-y divide-line">{rows.map(([k, v]) => <div key={k} className="grid gap-x-4 py-1.5 sm:grid-cols-[14rem_1fr]"><dt className="text-muted">{k}</dt><dd>{v}</dd></div>)}</dl>;
 }
 export function PetitionDetail({ p, locale }: { p: Petition; locale: Locale }) {

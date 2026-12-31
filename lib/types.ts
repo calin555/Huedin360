@@ -1,3 +1,5 @@
+import type { StoredDoc } from './petitions/content';
+
 export const STATUSES = ['reported', 'confirmed', 'submitted', 'in_review', 'in_progress', 'resolved', 'reopened', 'duplicate', 'rejected'] as const;
 export type Status = (typeof STATUSES)[number];
 export const OPEN_STATUSES: Status[] = ['reported', 'confirmed', 'submitted', 'in_review', 'in_progress', 'reopened'];
@@ -60,10 +62,10 @@ export interface Investment {
   funding_source: string | null; contractor: string | null; starts_on: string | null; due_on: string | null; progress: number | null;
   delay_note: string | null; source_url: string; document_urls: string[]; is_published: boolean; updated_at: string;
 }
-export type PetitionStatus = 'collecting' | 'generated' | 'approved' | 'sending' | 'sent' | 'delivered' | 'registered' | 'redirected' | 'in_review' | 'answered' | 'resolved' | 'failed';
+export type PetitionStatus = 'collecting' | 'generated' | 'approved' | 'sending' | 'sent' | 'delivered' | 'registered' | 'redirected' | 'in_review' | 'answered' | 'resolved' | 'unresolved' | 'failed';
 export interface PetitionRecipient {
-  id: string; institution_id: string; institution: string; to_email: string; role: string; reason: string; legal: string | null; subject: string; body: string; status: PetitionStatus; registration_no: string | null; registered_on: string | null; due_on: string | null;
-  answered_on: string | null; department_id: string | null; days_left: number | null; overdue: boolean; sent_at: string | null; delivered_at: string | null; actual_to: string | null; message_id: string | null; extended: boolean; has_followup: boolean;
+  id: string; institution_id: string; institution: string; to_email: string; role: string; reason: string; legal: string | null; subject: string; body: string; doc: StoredDoc | null; status: PetitionStatus; registration_no: string | null; registered_on: string | null; due_on: string | null;
+  answered_on: string | null; department_id: string | null; days_left: number | null; overdue: boolean; sent_at: string | null; delivered_at: string | null; actual_to: string | null; message_id: string | null; extended: boolean; extension_days: number | null; has_followup: boolean;
 }
 export interface Petition {
   id: string; number: string; kind: 'individual' | 'collective' | 'followup'; mode: 'sandbox' | 'live'; collecting: boolean; created_at: string; signatures: number; report: Report; city_slug: string; recipients: PetitionRecipient[];
@@ -84,4 +86,4 @@ export interface Weekly { from: string; to: string; new: number; resolved: numbe
 
 export const ALERT_TYPES = ['dogs', 'road_blocked', 'accident', 'flood', 'water_outage', 'power_outage', 'roadworks', 'weather', 'other'] as const;
 export const PROPOSAL_KINDS = ['park', 'playground', 'bike', 'parking', 'street', 'investment', 'event', 'other'] as const;
-export const INSTITUTION_KINDS = ['city_hall', 'local_police', 'water', 'sanitation', 'roads', 'lighting', 'other'] as const;
+export const INSTITUTION_KINDS = ['city_hall', 'local_police', 'water', 'sanitation', 'roads', 'lighting', 'county', 'environment', 'veterinary', 'other'] as const;

@@ -37,7 +37,7 @@ Ai nevoie de Node 22+ și un proiect Supabase nou, separat de alte aplicații.
 | Email pentru petiții | `RESEND_API_KEY`, `EMAIL_FROM` | petiția se poate previzualiza și salva, dar nu se trimite |
 | Răspunsuri prin email | `INBOUND_DOMAIN`, `RESEND_WEBHOOK_SECRET` | cetățeanul încarcă manual răspunsul |
 | Push | cheile VAPID, `CRON_SECRET` | notificările apar doar în Profil |
-| AI | `AI_ENABLED=true`, `AI_API_KEY` | butonul de sugestie nu apare |
+| AI | `AI_ENABLED=true`, `AI_API_KEY` | butonul de sugestie nu apare; petițiile se redactează din textele verificate, fără AI |
 
 Coada de push se golește la `GET /api/cron/push`, cu antetul `Authorization: Bearer CRON_SECRET`. Cu Supabase (extensiile `pg_cron` și `pg_net`):
 
@@ -70,8 +70,13 @@ Decizii: numele din Google este privat și nu devine numele afișat; în petiți
 
 ## Petiții inteligente
 
-Flux: sesizare → drumul din OpenStreetMap → reguli → texte editabile și PDF → aprobare → email → „Petițiile mele” → număr de înregistrare → termen → răspuns.
+Flux: sesizare → drumul din OpenStreetMap → reguli → „Generează petiție oficială” → document editabil pe fiecare instituție → previzualizare și PDF → aprobare → email → „Petițiile mele” → număr de înregistrare → termen → răspuns.
 
+- **Generatorul** (`lib/petitions/knowledge.ts`, `content.ts`) are obiect, context, riscuri și solicitări pe categorie și tip de instituție. AI-ul (`ai.ts`) este opțional și rescrie numai situația, riscurile și solicitările. Nu primește date personale. Textul care conține legi, cifre, fapte sau acuzații fără acoperire este înlocuit cu varianta verificată.
+- **Temeiul legal** vine numai din `legal_references`, prin `category_legal` și `routing_rules`. Articolul este citat doar dacă textul lui a fost găsit într-o sursă oficială; altfel se citează actul. Legea nr. 50/1991 (`l50_1`, `l50_27`) este inactivă până la confirmarea că este în vigoare: Administrare, Temeiuri.
+- **Compartimentele** sunt propuneri pe baza organigramei publice, editabile în document și în Administrare, Reguli.
+- **Statusuri.** Termenul pornește de la data înregistrării oficiale. „Nesoluționată” o poate marca numai petiționarul. Revenirea se pregătește singură după termen, dar pleacă doar la aprobarea petiționarului, o dată la 30 de zile.
+- **Ciornele** (`petition_drafts`) nu conțin nume, adresă, email sau telefon.
 - **Mod de test implicit.** Emailul ajunge numai la petiționar. Transmiterea reală cere două lucruri: Administrare, „Mod petiții” = real și `PETITIONS_LIVE_ALLOWED=true` pe server. O petiție creată în test nu devine niciodată reală.
 - **Registrul** (`institution_contacts`) păstrează sursa și data verificării fiecărui contact. Numai emailurile „confirmate pentru petiții” pot primi mesaje. Consiliul Județean, DSP, Supercom și Poliția Orașului nu au un astfel de email; ultima cere formularul propriu.
 - **Drumul:** `lib/petitions/road.ts` separă clasa de administrator. Pentru un municipiu, bifează „Este municipiu” la oraș.
