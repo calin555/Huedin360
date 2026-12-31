@@ -114,9 +114,9 @@ export function ReportForm({ city, categories, locale, signedIn, ai, investment 
         <legend className="font-display font-semibold text-xl mb-2">{t('f.category')}</legend>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
           {categories.filter((c) => !c.is_proposal).map((c) => (
-            <label key={c.key} className={cn('flex min-h-14 cursor-pointer items-center gap-2 rounded-lg border-2 bg-surface px-3 py-2 leading-tight has-focus-visible:outline-3', d.category === c.key ? 'border-brand-ink text-brand-ink font-semibold' : 'border-line')}>
+            <label key={c.key} className={cn('flex min-h-14 cursor-pointer items-center gap-1.5 rounded-lg border-2 bg-surface px-2 py-2 leading-tight sm:gap-2 sm:px-3 has-focus-visible:outline-3', d.category === c.key ? 'border-brand-ink bg-sunken text-brand-ink' : 'border-line')}>
               <input type="radio" name="category" value={c.key} checked={d.category === c.key} onChange={() => up({ category: c.key })} className="sr-only" />
-              <CategoryIcon name={c.icon} className="size-6" />{pick(locale, c.name_ro, c.name_hu)}
+              <CategoryIcon name={c.icon} className="size-6 shrink-0" /><span className="min-w-0 hyphens-auto wrap-break-word">{pick(locale, c.name_ro, c.name_hu)}</span>
             </label>
           ))}
         </div>
@@ -139,7 +139,7 @@ export function ReportForm({ city, categories, locale, signedIn, ai, investment 
       <div className="space-y-4">
         <label className="block"><span className="font-display font-semibold text-xl">{t('f.describe')}</span><Textarea className="mt-2" value={d.text} maxLength={1000} placeholder={t('f.describePh')} onChange={(e) => up({ text: e.target.value })} /></label>
         <fieldset><legend className="font-semibold mb-1">{t('filter.severity')}</legend><div className="grid grid-cols-3 gap-2">{([1, 2, 3] as const).map((s) => (
-          <label key={s} className={cn('grid min-h-12 cursor-pointer place-items-center rounded-lg border-2 bg-surface has-focus-visible:outline-3', d.severity === s ? 'border-brand-ink text-brand-ink font-semibold' : 'border-line')}><input type="radio" name="severity" className="sr-only" checked={d.severity === s} onChange={() => up({ severity: s })} />{t(`severity.${s}`)}</label>))}</div></fieldset>
+          <label key={s} className={cn('grid min-h-12 cursor-pointer place-items-center rounded-lg border-2 bg-surface has-focus-visible:outline-3', d.severity === s ? 'border-brand-ink bg-sunken text-brand-ink' : 'border-line')}><input type="radio" name="severity" className="sr-only" checked={d.severity === s} onChange={() => up({ severity: s })} />{t(`severity.${s}`)}</label>))}</div></fieldset>
         <label className="flex min-h-12 items-center gap-3"><input type="checkbox" className="size-6 accent-(--brand)" checked={d.anon} onChange={(e) => up({ anon: e.target.checked })} />{t('f.anon')}</label>
       </div>
       {error && <Notice tone="error">{error}</Notice>}
