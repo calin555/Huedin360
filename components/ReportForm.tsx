@@ -79,6 +79,7 @@ export function ReportForm({ city, categories, locale, signedIn, ai, investment 
       const images = await Promise.all(d.photos.map((b) => send(b, () => uploadImage(b))));
       const videos = d.video ? [await send(d.video, () => uploadVideo(d.video!))] : [];
       const r = await call<Report>('create_report', { p_city: city.id, p_category: d.category, p_description: d.text, p_lat: d.pos!.lat, p_lng: d.pos!.lng, p_street: d.street || null, p_severity: d.severity, p_anonymous: d.anon, p_images: images, p_videos: videos, p_client_id: d.id, p_investment: investment });
+      void fetch(`/api/reports/${r.public_id}/published`, { method: 'POST', keepalive: true }).catch(() => {});   // dacă eșuează, anunțul pleacă la rularea zilnică
       await draftDelete(key);
       router.push(`${reportPath(city.slug, r)}?nou=1`);
     });
