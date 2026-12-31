@@ -28,7 +28,7 @@ export const buttonVariants = cva('inline-flex items-center justify-center gap-2
 export function Button({ className, variant, size, ...p }: ComponentProps<'button'> & VariantProps<typeof buttonVariants>) {
   return <button type="button" {...p} className={cn(buttonVariants({ variant, size }), className)} />;
 }
-const control = 'w-full rounded-lg border-2 border-line bg-surface text-ink px-3 min-h-12 placeholder:text-muted focus:border-brand-ink';
+const control = 'w-full rounded-lg border-2 border-line bg-surface text-ink px-3 min-h-12 placeholder:text-muted focus:border-brand-ink aria-invalid:border-danger aria-invalid:focus:border-danger aria-invalid:outline-danger';
 export const Input = ({ className, ...p }: ComponentProps<'input'>) => <input {...p} className={cn(control, className)} />;
 export const Textarea = ({ className, ...p }: ComponentProps<'textarea'>) => <textarea rows={3} {...p} className={cn(control, 'py-2', className)} />;
 export const Select = ({ className, ...p }: ComponentProps<'select'>) => <select {...p} className={cn(control, className)} />;
