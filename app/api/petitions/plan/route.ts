@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { aiEnabled } from '@/lib/ai';
 import { handle, limit, requireUser } from '@/lib/api';
 import { lookupRoad } from '@/lib/petitions/road';
 import type { Plan } from '@/lib/petitions/text';
@@ -21,5 +22,5 @@ export const GET = handle(async (req: Request) => {
       if (main && !r.institution_id) await db.from('reports').update({ institution_id: main.institution_id }).eq('id', report);
     }
   }
-  return Response.json(plan);
+  return Response.json({ ...plan, ai: aiEnabled() });
 });

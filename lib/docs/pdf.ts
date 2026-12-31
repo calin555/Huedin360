@@ -28,27 +28,47 @@ export function parseTtf(data: Buffer): Font {
   return { data, upm: data.readUInt16BE(head + 18), ascent: data.readInt16BE(hhea + 4), descent: data.readInt16BE(hhea + 6), gid, adv: (g) => data.readUInt16BE(hmtx + Math.min(g, nh - 1) * 4) };
 }
 
-const W = 595.28, H = 841.89, M = 56;
+export const W = 595.28, H = 841.89, M = 56;
+const B = 76;   // spațiu rezervat subsolului
+export type Rgb = readonly [number, number, number];
+const rgb = (c: Rgb, op: 'rg' | 'RG') => `${c.map((v) => (v / 255).toFixed(3)).join(' ')} ${op}`;
 export class Pdf {
   private fonts: Font[]; private pages: string[][] = []; private images: { data: Buffer; w: number; h: number }[] = [];
   private used = [new Map<number, number>(), new Map<number, number>()];
   y = 0;
   constructor(regular: Buffer, bold: Buffer, private title: string) { this.fonts = [parseTtf(regular), parseTtf(bold)]; this.addPage(); }
   addPage() { this.pages.push([]); this.y = H - M; }
+  get pageCount() { return this.pages.length; }
+  /** Începe pagină nouă dacă blocul de înălțime h nu mai încape. */
+  need(h: number) { if (this.y - h < B) this.addPage(); }
+  private op(s: string) { this.pages.at(-1)!.push(s); }
+  fill(x: number, y: number, w: number, h: number, c: Rgb) { this.op(`${rgb(c, 'rg')} ${x.toFixed(2)} ${y.toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)} re f`); }
+  line(x1: number, y1: number, x2: number, y2: number, c: Rgb, w = 0.6) { this.op(`${rgb(c, 'RG')} ${w} w ${x1} ${y1.toFixed(2)} m ${x2} ${y2.toFixed(2)} l S`); }
+  frame(x: number, y: number, w: number, h: number, c: Rgb) { this.op(`${rgb(c, 'RG')} 0.6 w ${x} ${y.toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)} re S`); }
+  path(d: string, c: Rgb) { this.op(`${rgb(c, 'rg')} ${d} f`); }
+  /** Un rând la poziție fixă, fără încadrare; folosit pentru antet și subsol. */
+  at(s: string, x: number, y: number, { size = 9, bold = false, color = [0, 0, 0] as Rgb, right = false, page = this.pages.length - 1 } = {}) {
+    const f = bold ? 1 : 0; this.pages[page]!.push(`${rgb(color, 'rg')} BT /F${f} ${size} Tf ${(right ? x - this.width(s, size, f) : x).toFixed(2)} ${y.toFixed(2)} Td <${this.hex(s, f)}> Tj ET`);
+  }
+  lineOn(page: number, x1: number, x2: number, y: number, c: Rgb) { this.pages[page]!.push(`${rgb(c, 'RG')} 0.6 w ${x1} ${y} m ${x2} ${y} l S`); }
+  /** Cod QR desenat vectorial. */
+  qr(m: { size: number; data: ArrayLike<number | boolean> }, x: number, y: number, side: number, c: Rgb) {
+    const u = side / m.size, o: string[] = [rgb(c, 'rg')]; for (let r = 0; r < m.size; r++) for (let k = 0; k < m.size; k++) if (m.data[r * m.size + k]) o.push(`${(x + k * u).toFixed(3)} ${(y + side - (r + 1) * u).toFixed(3)} ${(u + 0.02).toFixed(3)} ${(u + 0.02).toFixed(3)} re`); this.op(`${o.join('\n')} f`);
+  }
   private width(s: string, size: number, f: 0 | 1) { let w = 0; for (const c of s) w += this.fonts[f]!.adv(this.fonts[f]!.gid(c.codePointAt(0)!)); return (w / this.fonts[f]!.upm) * size; }
   private hex(s: string, f: 0 | 1) {
     let o = '';
     for (const c of s) { const cp = c.codePointAt(0)!; const g = this.fonts[f]!.gid(cp); this.used[f]!.set(g, cp); o += g.toString(16).padStart(4, '0'); }
     return o;
   }
-  text(s: string, { size = 11, bold = false, gap = 6, x = 0, width = W - 2 * M } = {}) {
-    const f = bold ? 1 : 0, lh = size * 1.4;
+  text(s: string, { size = 11, bold = false, gap = 6, x = 0, width = W - 2 * M, color = [22, 28, 38] as Rgb, align = 'left' as 'left' | 'center', lead = 1.4 } = {}) {
+    const f = bold ? 1 : 0, lh = size * lead;
     for (const para of s.split(/\r?\n/)) {
       let line = '';
       const flush = () => {
-        if (this.y - lh < M) this.addPage();
-        this.y -= lh;
-        this.pages.at(-1)!.push(`BT /F${f} ${size} Tf ${(M + x).toFixed(2)} ${this.y.toFixed(2)} Td <${this.hex(line, f)}> Tj ET`);
+        if (this.y - lh < B) this.addPage();
+        this.y -= lh; const dx = align === 'center' ? (width - this.width(line, size, f)) / 2 : 0;
+        this.pages.at(-1)!.push(`${rgb(color, 'rg')} BT /F${f} ${size} Tf ${(M + x + dx).toFixed(2)} ${this.y.toFixed(2)} Td <${this.hex(line, f)}> Tj ET`);
         line = '';
       };
       for (let word of para.split(/\s+/)) {
@@ -63,11 +83,12 @@ export class Pdf {
   rule() { this.y -= 4; this.pages.at(-1)!.push(`0.7 G 0.6 w ${M} ${this.y} m ${W - M} ${this.y} l S`); this.y -= 8; }
   jpeg(data: Buffer, w: number, h: number, maxW = 230, maxH = 230) {
     const k = Math.min(maxW / w, maxH / h), dw = w * k, dh = h * k;
-    if (this.y - dh < M) this.addPage();
+    this.need(dh); this.y -= dh; this.image(data, w, h, M, this.y, dw, dh); this.y -= 10;
+  }
+  image(data: Buffer, w: number, h: number, x: number, y: number, dw: number, dh: number) {
     let n = this.images.findIndex((x) => x.data === data);   // aceeași poză în mai multe petiții se include o singură dată
     if (n < 0) n = this.images.push({ data, w, h }) - 1;
-    this.y -= dh;
-    this.pages.at(-1)!.push(`q ${dw.toFixed(2)} 0 0 ${dh.toFixed(2)} ${M} ${this.y.toFixed(2)} cm /I${n} Do Q`); this.y -= 10;
+    this.op(`q ${dw.toFixed(2)} 0 0 ${dh.toFixed(2)} ${x.toFixed(2)} ${y.toFixed(2)} cm /I${n} Do Q`);
   }
   build(): Buffer {
     const objs: Buffer[] = []; const add = (b: Buffer | string) => objs.push(Buffer.isBuffer(b) ? b : Buffer.from(b, 'latin1'));

@@ -9,7 +9,7 @@ import { call, compress, uploadImage, useAction } from './client';
 import { FlagButton } from './FlagButton';
 import { Button, buttonVariants, Card, Field, Icon, Notice, Textarea } from './ui';
 
-export function ReportActions({ r, url, path, collective, locale }: { r: ReportDetail; url: string; path: string; collective: { number: string; signatures: number }[]; locale: Locale }) {
+export function ReportActions({ r, url, path, mine, collective, locale }: { mine: string[]; r: ReportDetail; url: string; path: string; collective: { number: string; signatures: number }[]; locale: Locale }) {
   const t = translator(locale), router = useRouter(), { busy, error, run } = useAction(locale);
   const [v, setV] = useState({ confirm_count: r.confirm_count, affected_count: r.affected_count, verified_fixed_count: r.verified_fixed_count, my_votes: r.my_votes });
   const [following, setFollowing] = useState(r.following), [panel, setPanel] = useState<'' | 'share' | 'contest'>(''), [msg, setMsg] = useState('');
@@ -58,6 +58,7 @@ export function ReportActions({ r, url, path, collective, locale }: { r: ReportD
       {open && (
         <Card className="space-y-3 border-2 border-brand-ink"><h2>{t('sub.title')}</h2><p>{t('pt.intro')}</p>
           <Link href={`${path}/petitie`} className={`${buttonVariants()} w-full min-h-14`}><Icon name="paper-plane-tilt" />{t('pt.start')}</Link>
+          {mine[0] && <Link href={mine.length === 1 ? `/petitii/${mine[0]}` : '/petitii'} className={`${buttonVariants({ variant: 'outline' })} w-full min-h-14`}><Icon name="clock" />{t('pt.track')}</Link>}
           {collective.map((c) => <Link key={c.number} className="text-link flex min-h-11 items-center" href={`/petitii/colectiva/${c.number}`}>{t('pt.sign')}: {c.signatures} {t('pt.signatures')}</Link>)}
           <a href={`/api/reports/${r.public_id}/petition`} className={buttonVariants({ variant: 'ghost', size: 'sm' })}><Icon name="file-pdf" />{t('r.pdf')}</a>
         </Card>
