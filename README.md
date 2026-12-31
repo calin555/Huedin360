@@ -51,6 +51,8 @@ Vercel sau orice gazdă Node 22: variabilele din `.env.example`, `npm run build`
 
 **Backup:** planul Supabase Pro include copii zilnice; Point in Time Recovery este opțional. Copiile bazei nu includ fișierele din Storage, deci salvează separat bucket-ul `media`. Testează o restaurare într-un proiect separat înainte de lansare.
 
+Producție: https://www.huedin360.ro (`huedin360.ro` redirecționează acolo; DNS la Vercel).
+
 ## Autentificare cu Google
 
 Butonul apare singur, în cel mult un minut, după ce Google este activat în Supabase. Nu sunt necesare variabile noi pe server: Client Secret stă numai în Supabase.
