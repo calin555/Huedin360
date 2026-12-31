@@ -37,7 +37,14 @@ export function ReportForm({ city, categories, locale, signedIn, ai, investment 
   // Dacă utilizatorul mută harta departe de strada aleasă, numele se actualizează din nou după poziție.
   const moved = (pos: LatLng) => { const c = chosen.current, far = c && Math.hypot((pos.lat - c.lat) * 111_000, (pos.lng - c.lng) * 76_000) > 40; if (far) chosen.current = null; up(far ? { pos, typed: false } : { pos }); };
   const uploaded = useRef(new Map<Blob, string>());
-  const up = (p: Partial<Draft>) => { setD((x) => ({ ...x, ...p })); setSaved(false); };
+  // Câmpul la care se referă eroarea: se colorează, apare mesajul lângă el și pagina derulează acolo.
+  const wrong = !error ? null : error === t('e.CATEGORY') ? 'category' : error === t('e.LOCATION') || error === t('e.OUTSIDE_CITY') ? 'pos' : error === t('e.DESCRIPTION') || error === t('e.PERSONAL_DATA') ? 'text' : null;
+  const up = (p: Partial<Draft>) => { setD((x) => ({ ...x, ...p })); setSaved(false); if (wrong && wrong in p) setError(''); };
+  const showWrong = () => setTimeout(() => {
+    const el = document.querySelector<HTMLElement>('[data-wrong]'); if (!el) return;
+    el.scrollIntoView({ block: el.offsetHeight > innerHeight * 0.6 ? 'start' : 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); el.querySelector<HTMLElement>('textarea, input')?.focus({ preventScroll: true });
+  }, 50);
+  const fieldError = (k: typeof wrong) => wrong === k && <p id={`err-${k}`} role="alert" className="my-2 font-semibold text-danger">{error}</p>;
 
   useEffect(() => {
     setD((x) => ({ ...x, id: crypto.randomUUID() }));
@@ -93,7 +100,7 @@ export function ReportForm({ city, categories, locale, signedIn, ai, investment 
   const pickBtn = cn(buttonVariants({ variant: 'outline' }), 'cursor-pointer has-focus-visible:outline-3');
 
   return (
-    <form method="post" className="space-y-7" onSubmit={(e) => { e.preventDefault(); publish(); }}>
+    <form method="post" className="space-y-7" onSubmit={(e) => { e.preventDefault(); void Promise.resolve(publish()).then(showWrong); }}>
       {found && <Notice><span className="flex flex-wrap items-center justify-between gap-2">{t('f.draftFound')}<span className="flex gap-2"><Button size="sm" onClick={() => { setD(found); setFound(null); setMapKey((k) => k + 1); }}>{t('f.continue')}</Button><Button size="sm" variant="ghost" onClick={() => { draftDelete(key); setFound(null); }}>{t('common.delete')}</Button></span></span></Notice>}
       <div>
         <label className={cn(buttonVariants(), 'w-full min-h-28 flex-col text-xl font-display has-focus-visible:outline-3')}>
@@ -111,22 +118,24 @@ export function ReportForm({ city, categories, locale, signedIn, ai, investment 
       </div>
       {edit !== null && d.photos[edit] && <BlurEditor locale={locale} blob={d.photos[edit]} onDone={(b) => { up({ photos: d.photos.map((x, i) => (i === edit ? b : x)) }); setEdit(null); }} />}
 
-      <fieldset>
-        <legend className="font-display font-semibold text-xl mb-2">{t('f.category')}</legend>
+      <fieldset className="scroll-mt-20" data-wrong={wrong === 'category' || undefined} aria-describedby={wrong === 'category' ? 'err-category' : undefined}>
+        <legend className={cn('font-display font-semibold text-xl mb-2', wrong === 'category' && 'text-danger')}>{t('f.category')}</legend>
+        {fieldError('category')}
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
           {categories.filter((c) => !c.is_proposal).map((c) => (
-            <label key={c.key} className={cn('flex min-h-14 cursor-pointer items-center gap-1.5 rounded-lg border-2 bg-surface px-2 py-2 leading-tight sm:gap-2 sm:px-3 has-focus-visible:outline-3', d.category === c.key ? 'border-brand-ink bg-sunken text-brand-ink' : 'border-line')}>
+            <label key={c.key} className={cn('flex min-h-14 cursor-pointer items-center gap-1.5 rounded-lg border-2 bg-surface px-2 py-2 leading-tight sm:gap-2 sm:px-3 has-focus-visible:outline-3', d.category === c.key ? 'border-brand-ink bg-sunken text-brand-ink' : wrong === 'category' ? 'border-danger' : 'border-line')}>
               <input type="radio" name="category" value={c.key} checked={d.category === c.key} onChange={() => up({ category: c.key })} className="sr-only" />
-              <CategoryIcon name={c.icon} className="size-6 shrink-0" /><span className="min-w-0 hyphens-auto wrap-break-word">{pick(locale, c.name_ro, c.name_hu)}</span>
+              <CategoryIcon name={c.icon} className="size-6 shrink-0" /><span className="min-w-0 hyphens-auto wrap-break-word max-sm:text-[0.9rem]">{pick(locale, c.name_ro, c.name_hu)}</span>
             </label>
           ))}
         </div>
       </fieldset>
       {danger && <Notice tone="error">{t('danger.112')} <a href="tel:112" className="underline">{t('danger.call')}</a></Notice>}
 
-      <div>
-        <h2 className="mb-2">{t('f.where')}</h2>
-        <LocationPicker key={mapKey} city={city} value={d.pos} onChange={moved} target={target} locale={locale} />
+      <div className="scroll-mt-20" data-wrong={wrong === 'pos' || undefined}>
+        <h2 className={cn('mb-2', wrong === 'pos' && 'text-danger')}>{t('f.where')}</h2>
+        <div className={cn(wrong === 'pos' && 'rounded-lg outline-3 outline-offset-2 outline-danger')}><LocationPicker key={mapKey} city={city} value={d.pos} onChange={moved} target={target} locale={locale} /></div>
+        {fieldError('pos')}
         <StreetField city={city} value={d.street} locale={locale} onType={(street) => { chosen.current = null; up({ street, typed: street !== '' }); }}
           onPick={(s, keepText) => { const pos = { lat: s.lat, lng: s.lng }; chosen.current = pos; setTarget({ ...pos, n: Date.now() }); up({ pos, typed: true, ...(keepText ? {} : { street: s.name }) }); }} />
       </div>
@@ -138,12 +147,12 @@ export function ReportForm({ city, categories, locale, signedIn, ai, investment 
         </div>
       )}
       <div className="space-y-4">
-        <label className="block"><span className="font-display font-semibold text-xl">{t('f.describe')}</span><Textarea className="mt-2" value={d.text} maxLength={1000} placeholder={t('f.describePh')} onChange={(e) => up({ text: e.target.value })} /></label>
+        <div data-wrong={wrong === 'text' || undefined}><label className="block"><span className={cn('font-display font-semibold text-xl', wrong === 'text' && 'text-danger')}>{t('f.describe')}</span><Textarea className="mt-2" aria-invalid={wrong === 'text' || undefined} aria-describedby={wrong === 'text' ? 'err-text' : undefined} value={d.text} maxLength={1000} placeholder={t('f.describePh')} onChange={(e) => up({ text: e.target.value })} /></label>{fieldError('text')}</div>
         <fieldset><legend className="font-semibold mb-1">{t('filter.severity')}</legend><div className="grid grid-cols-3 gap-2">{([1, 2, 3] as const).map((s) => (
           <label key={s} className={cn('grid min-h-12 cursor-pointer place-items-center rounded-lg border-2 bg-surface has-focus-visible:outline-3', d.severity === s ? 'border-brand-ink bg-sunken text-brand-ink' : 'border-line')}><input type="radio" name="severity" className="sr-only" checked={d.severity === s} onChange={() => up({ severity: s })} />{t(`severity.${s}`)}</label>))}</div></fieldset>
         <label className="flex min-h-12 items-center gap-3"><input type="checkbox" className="size-6 accent-(--brand)" checked={d.anon} onChange={(e) => up({ anon: e.target.checked })} />{t('f.anon')}</label>
       </div>
-      {error && <Notice tone="error">{error}</Notice>}
+      {error && !wrong && <Notice tone="error">{error}</Notice>}
       <div className="space-y-2">
         <Button type="submit" disabled={busy} className="w-full min-h-16 text-xl font-display">{t(busy ? 'f.publishing' : signedIn ? 'f.publish' : 'f.loginFirst')}</Button>
         <Button variant="ghost" className="w-full" onClick={async () => { await draftSet(key, d); setSaved(true); }}>{t(saved ? 'f.draftSaved' : 'f.draft')}</Button>
