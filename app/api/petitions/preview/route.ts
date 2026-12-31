@@ -13,6 +13,6 @@ export const POST = handle(async (req: Request) => {
   const { data: row } = await supabase.from('reports').select('public_id,city_id').eq('id', v.report).single() as { data: { public_id: string; city_id: string } | null }; if (!row) throw new Error('H360:NOT_FOUND');
   const [{ data: report }, { data: city }] = await Promise.all([supabase.rpc('get_report', { p_public_id: row.public_id }), supabase.from('cities').select('*').eq('id', row.city_id).single()]) as unknown as [{ data: ReportDetail }, { data: City }];
   const who = { name: v.name, address: v.address, email: user.email ?? '', phone: v.phone }, assets = await loadAssets(report), date = fmtDate(new Date().toISOString(), 'ro');
-  const list = v.recipients.map((c) => { const x = (plan as Plan).recipients.find((q) => q.institution_id === c.institution_id); if (!x) throw new Error('H360:RECIPIENTS'); return { city, report, who, institution: x.name, address: x.address, email: x.email, doc: resolveDoc(c.content, x), number: 'PREVIZUALIZARE', date, assets, test: true }; });
+  const list = v.recipients.map((c) => { const x = (plan as Plan).recipients.find((q) => q.institution_id === c.institution_id); if (!x) throw new Error('H360:RECIPIENTS'); return { city, report, who, institution: x.name, address: x.address, email: x.email, doc: resolveDoc(c.content, x), number: 'PREVIZUALIZARE', date, assets, test: (plan as Plan).mode === 'sandbox', preview: true }; });
   return new Response(new Uint8Array(await renderPetitions(list)), { headers: { 'Content-Type': 'application/pdf' } });
 });
