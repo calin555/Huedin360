@@ -11,7 +11,7 @@ import { DEADLINE_TEXT, placeOf, REDIRECT_TEXT, type StoredDoc } from './content
 export interface Who { name: string; address: string; email: string; phone?: string | null }
 export interface Photo { data: Buffer; width: number; height: number; at: string }
 export interface Assets { photos: Photo[]; map: { data: Buffer; width: number; height: number } | null }
-export interface PetitionDoc { city: City; report: ReportDetail; who: Who; institution: string; address?: string | null; email?: string | null; doc: StoredDoc; number: string; date: string; assets: Assets; signatories?: Who[]; test: boolean; followup?: boolean }
+export interface PetitionDoc { city: City; report: ReportDetail; who: Who; institution: string; address?: string | null; email?: string | null; doc: StoredDoc; number: string; date: string; assets: Assets; signatories?: Who[]; test: boolean; preview?: boolean; followup?: boolean }
 
 const NAVY: Rgb = [20, 48, 92], INK: Rgb = [22, 28, 38], GREY: Rgb = [92, 102, 118], RULE: Rgb = [198, 207, 220], RED: Rgb = [170, 32, 32];
 const CW = W - 2 * M;
@@ -47,7 +47,9 @@ function draw(doc: Pdf, p: PetitionDoc) {
   doc.at('Huedin360', M + 33, by + 16, { size: 15, bold: true, color: NAVY }); doc.at('Platformă civică independentă', M + 33, by + 3, { size: 9, color: GREY });
   doc.at(`Referință ${p.number}`, W - M, by + 16, { size: 11, bold: true, color: NAVY, right: true }); doc.at(`Redactată la ${p.date}`, W - M, by + 3, { size: 9, color: GREY, right: true });
   doc.y = by - 9; doc.fill(M, doc.y, CW, 2, NAVY); doc.y -= 10;
-  if (p.test) { doc.fill(M, doc.y - 19, CW, 19, [252, 238, 238]); doc.at('DOCUMENT DE TEST. Nu a fost transmis instituției.', M + 8, doc.y - 13, { size: 10, bold: true, color: RED }); doc.y -= 27; }
+  // Previzualizarea nu trebuie confundată cu documentul transmis; „test” apare numai în modul de test.
+  const band = p.test ? 'DOCUMENT DE TEST. Nu a fost transmis instituției.' : p.preview ? 'PREVIZUALIZARE. Documentul nu a fost încă transmis.' : null;
+  if (band) { doc.fill(M, doc.y - 19, CW, 19, p.test ? [252, 238, 238] : [234, 239, 247]); doc.at(band, M + 8, doc.y - 13, { size: 10, bold: true, color: p.test ? RED : NAVY }); doc.y -= 27; }
 
   doc.text('Către', { size: 9.5, color: GREY, gap: 0 }); doc.text(p.institution, { bold: true, size: 13, gap: 1 });
   doc.text(`În atenția: ${p.doc.department}`, { size: 10.5, gap: 1 }); if (p.address) doc.text(p.address, { size: 10, color: GREY, gap: 0 }); if (p.email) doc.text(p.email, { size: 10, color: GREY, gap: 0 });
