@@ -32,7 +32,7 @@ export function ReportForm({ city, categories, locale, signedIn, ai, investment 
   const t = translator(locale), router = useRouter(), { busy, error, run, setError } = useAction(locale);
   const key = `report:${city.slug}`;
   const [d, setD] = useState<Draft>(() => ({ ...blank(), id: '' })), [found, setFound] = useState<Draft | null>(null), [saved, setSaved] = useState(false);
-  const [dups, setDups] = useState<Report[]>([]), [ignore, setIgnore] = useState(false), [edit, setEdit] = useState<number | null>(null), [hint, setHint] = useState(false), [mapKey, setMapKey] = useState(0), [allCats, setAllCats] = useState(false);
+  const [dups, setDups] = useState<Report[]>([]), [ignore, setIgnore] = useState(false), [edit, setEdit] = useState<number | null>(null), [hint, setHint] = useState(false), [mapKey, setMapKey] = useState(0);
   const [target, setTarget] = useState<(LatLng & { n: number }) | null>(null), chosen = useRef<LatLng | null>(null);
   // Dacă utilizatorul mută harta departe de strada aleasă, numele se actualizează din nou după poziție.
   const moved = (pos: LatLng) => { const c = chosen.current, far = c && Math.hypot((pos.lat - c.lat) * 111_000, (pos.lng - c.lng) * 76_000) > 40; if (far) chosen.current = null; up(far ? { pos, typed: false } : { pos }); };
@@ -113,14 +113,13 @@ export function ReportForm({ city, categories, locale, signedIn, ai, investment 
       <fieldset>
         <legend className="font-display font-semibold text-xl mb-2">{t('f.category')}</legend>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-          {categories.filter((c) => !c.is_proposal).filter((c, i) => allCats || i < 8 || c.key === d.category).map((c) => (
+          {categories.filter((c) => !c.is_proposal).map((c) => (
             <label key={c.key} className={cn('flex min-h-14 cursor-pointer items-center gap-2 rounded-lg border-2 bg-surface px-3 py-2 leading-tight has-focus-visible:outline-3', d.category === c.key ? 'border-brand-ink text-brand-ink font-semibold' : 'border-line')}>
               <input type="radio" name="category" value={c.key} checked={d.category === c.key} onChange={() => up({ category: c.key })} className="sr-only" />
               <CategoryIcon name={c.icon} className="size-6" />{pick(locale, c.name_ro, c.name_hu)}
             </label>
           ))}
         </div>
-        {!allCats && <Button variant="ghost" className="mt-2 w-full" onClick={() => setAllCats(true)}>{t('f.allCategories')}<Icon name="caret-down" /></Button>}
       </fieldset>
       {danger && <Notice tone="error">{t('danger.112')} <a href="tel:112" className="underline">{t('danger.call')}</a></Notice>}
 
