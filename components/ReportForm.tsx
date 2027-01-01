@@ -6,6 +6,7 @@ import type { Category, City, Report } from '@/lib/types';
 import { cn, reportPath } from '@/lib/util';
 import { BlurEditor } from './BlurEditor';
 import { call, compress, draftDelete, draftGet, draftSet, locate, post, uploadImage, uploadVideo, useAction } from './client';
+import { go } from './feedback-store';
 import type { LatLng } from './LeafletMap';
 import { LocationPicker } from './LocationPicker';
 import { ReportCard } from './ReportCard';
@@ -29,7 +30,7 @@ function Thumb({ blob, onEdit, onRemove, labels }: { blob: Blob; onEdit: () => v
 }
 
 export function ReportForm({ city, categories, locale, signedIn, ai, investment }: { city: City; categories: Category[]; locale: Locale; signedIn: boolean; ai: boolean; investment: string | null }) {
-  const t = translator(locale), router = useRouter(), { busy, error, run, setError } = useAction(locale);
+  const t = translator(locale), router = useRouter(), { busy, error, setError, doing } = useAction(locale);
   const key = `report:${city.slug}`;
   const [d, setD] = useState<Draft>(() => ({ ...blank(), id: '' })), [found, setFound] = useState<Draft | null>(null), [saved, setSaved] = useState(false);
   const seen = useRef(new Set<string>()), [dups, setDups] = useState<Report[]>([]), [ignore, setIgnore] = useState(false), [edit, setEdit] = useState<number | null>(null), [hint, setHint] = useState(false), [mapKey, setMapKey] = useState(0);
@@ -67,11 +68,11 @@ export function ReportForm({ city, categories, locale, signedIn, ai, investment 
     return () => clearTimeout(h);
   }, [d.pos, d.category, d.text, city.id]);
 
-  const addPhotos = (files: FileList | null) => run(async () => {
+  const addPhotos = (files: FileList | null) => doing('op.photoPrep')(async () => {
     const next = await Promise.all([...(files ?? [])].slice(0, 6 - d.photos.length).map((f) => compress(f)));
     up({ photos: [...d.photos, ...next] });
   });
-  const suggest = () => run(async () => {
+  const suggest = () => doing('op.ai')(async () => {
     const f = new FormData(); f.set('file', d.photos[0]!, 'f.jpg'); f.set('locale', locale);
     const s = await post<{ category: string | null; description: string } | null>('/api/ai/suggest', f);
     if (s) { up({ category: s.category ?? d.category, text: d.text || s.description }); setHint(true); }
@@ -80,21 +81,21 @@ export function ReportForm({ city, categories, locale, signedIn, ai, investment 
     if (!d.category) return setError(t('e.CATEGORY'));
     if (!d.pos) return setError(t('e.LOCATION'));
     if (d.text.trim().length < 5) return setError(t('e.DESCRIPTION'));
-    return run(async () => {
-      if (!signedIn) { await draftSet(key, d); router.push(`/autentificare?next=${encodeURIComponent(`/${city.slug}/raporteaza?continua=1${investment ? `&investitie=${investment}` : ''}`)}`); return; }
+    return doing(signedIn ? 'op.report' : undefined, signedIn ? 'ok.report' : undefined)(async () => {
+      if (!signedIn) { await draftSet(key, d); go(router, `/autentificare?next=${encodeURIComponent(`/${city.slug}/raporteaza?continua=1${investment ? `&investitie=${investment}` : ''}`)}`); return; }
       const send = async (b: Blob, fn: () => Promise<string>) => { const had = uploaded.current.get(b); if (had) return had; const p = await fn(); uploaded.current.set(b, p); return p; };
       const images = await Promise.all(d.photos.map((b) => send(b, () => uploadImage(b))));
       const videos = d.video ? [await send(d.video, () => uploadVideo(d.video!))] : [];
       const r = await call<Report>('create_report', { p_city: city.id, p_category: d.category, p_description: d.text, p_lat: d.pos!.lat, p_lng: d.pos!.lng, p_street: d.street || null, p_severity: d.severity, p_anonymous: d.anon, p_images: images, p_videos: videos, p_client_id: d.id, p_investment: investment });
       void fetch(`/api/reports/${r.public_id}/published`, { method: 'POST', keepalive: true }).catch(() => {});   // dacă eșuează, anunțul pleacă la rularea zilnică
       await draftDelete(key);
-      router.push(`${reportPath(city.slug, r)}?nou=1`);
+      go(router, `${reportPath(city.slug, r)}?nou=1`);
     });
   };
-  const same = (r: Report) => run(async () => {
+  const same = (r: Report) => doing('op.vote', 'ok.confirm')(async () => {
     const full = await call<{ my_votes: string[] }>('get_report', { p_public_id: r.public_id });
     if (!full.my_votes.includes('confirm')) await call('toggle_vote', { p_report: r.id, p_kind: 'confirm' });
-    router.push(reportPath(city.slug, r));
+    go(router, reportPath(city.slug, r));
   });
   const danger = categories.find((c) => c.key === d.category)?.is_danger;
   const pickBtn = cn(buttonVariants({ variant: 'outline' }), 'cursor-pointer has-focus-visible:outline-3');
@@ -154,7 +155,7 @@ export function ReportForm({ city, categories, locale, signedIn, ai, investment 
       </div>
       {error && !wrong && <Notice tone="error">{error}</Notice>}
       <div className="space-y-2">
-        <Button type="submit" disabled={busy} className="w-full min-h-16 text-xl font-display">{t(busy ? 'f.publishing' : signedIn ? 'f.publish' : 'f.loginFirst')}</Button>
+        <Button type="submit" disabled={busy} className="w-full min-h-16 text-xl font-display">{t(signedIn ? 'f.publish' : 'f.loginFirst')}</Button>
         <Button variant="ghost" className="w-full" onClick={async () => { await draftSet(key, d); setSaved(true); }}>{t(saved ? 'f.draftSaved' : 'f.draft')}</Button>
       </div>
     </form>

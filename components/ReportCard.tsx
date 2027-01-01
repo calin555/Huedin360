@@ -7,7 +7,7 @@ import { Borna, StatusBadge } from './ui';
 export function ReportCard({ r, city, locale, className }: { r: Report; city: string; locale: Locale; className?: string }) {
   const t = translator(locale);
   return (
-    <Link href={reportPath(city, r)} className={cn('flex gap-3 rounded-lg bg-surface border border-line p-3 hover:border-brand-ink', className)}>
+    <Link href={reportPath(city, r)} className={cn('tap flex gap-3 rounded-lg bg-surface border border-line p-3 hover:border-brand-ink', className)}>
       <Borna days={daysSince(r.created_at, r.resolved_at)} status={r.status} icon={r.icon} locale={locale} caption={t(r.resolved_at ? 'day.took' : 'day.since')} />
       <span className="min-w-0 flex-1">
         <span className="block font-display font-semibold leading-tight">{pick(locale, r.category_ro, r.category_hu)}{r.street && <span className="block font-sans font-normal text-muted">{r.street}</span>}</span>

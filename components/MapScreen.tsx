@@ -12,7 +12,7 @@ interface Filters { category: string; status: string; days: string; severity: st
 const NONE: Filters = { category: '', status: '', days: '', severity: '' };
 
 export function MapScreen({ city, categories, initial, locale }: { city: City; categories: Category[]; initial: Report[]; locale: Locale }) {
-  const t = translator(locale), { busy, error, run, setError } = useAction(locale);
+  const t = translator(locale), { busy, error, setError, doing } = useAction(locale);
   const [f, setF] = useState(NONE), [open, setOpen] = useState(false), [view, setView] = useState<'map' | 'list'>('map');
   const [heat, setHeat] = useState(false), [sel, setSel] = useState<string | null>(null), [me, setMe] = useState<LatLng | null>(null);
   const [near, setNear] = useState<Report[] | null>(null), [q, setQ] = useState(''), [fly, setFly] = useState<(LatLng & { zoom?: number; n: number }) | null>(null);
@@ -30,10 +30,10 @@ export function MapScreen({ city, categories, initial, locale }: { city: City; c
   const nearby = async () => {
     if (near) return setNear(null);
     const p = me ?? await findMe(); if (!p) return;
-    const r = await run(() => call<Report[]>('list_reports', { p_city: city.id, p_lat: p.lat, p_lng: p.lng, p_radius: 1000, p_sort: 'near', p_limit: 100 }));
+    const r = await doing('op.near')(() => call<Report[]>('list_reports', { p_city: city.id, p_lat: p.lat, p_lng: p.lng, p_radius: 1000, p_sort: 'near', p_limit: 100 }));
     if (r) { setNear(r); setView('list'); }
   };
-  const search = () => run(async () => {
+  const search = () => doing('op.search')(async () => {
     const res = await fetch(`/api/geocode?${new URLSearchParams({ q, city: city.name })}`);
     const hits = res.ok ? await res.json() as (LatLng & { label: string })[] : [];
     if (hits[0]) { setView('map'); go(hits[0]); } else setError(t('map.noAddress'));

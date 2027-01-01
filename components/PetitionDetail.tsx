@@ -7,14 +7,15 @@ import type { Petition, PetitionRecipient } from '@/lib/types';
 import { redact } from '@/lib/petitions/text';
 import { cn, fmtDate, fmtDateTime } from '@/lib/util';
 import { call, compress, post, useAction } from './client';
+import { sentKey, type Sent } from './PetitionWizard';
 import { emptyDetails, fromSaved, fullAddress, IdentityFields, isFilled, type Details, type SavedDetails } from './Identity';
 import { Button, buttonVariants, Card, Field, Icon, Input, Notice, Textarea } from './ui';
 
 const today = () => new Date().toISOString().slice(0, 10);
 /** Acțiunile comune cetățeanului și instituției pentru un destinatar. */
 export function RecipientActions({ x, number, locale, portal }: { x: PetitionRecipient; number: string; locale: Locale; portal?: boolean }) {
-  const t = translator(locale), router = useRouter(), { busy, error, run } = useAction(locale), [reg, setReg] = useState({ no: '', date: '' }), [days, setDays] = useState('15'), [text, setText] = useState(''), [file, setFile] = useState<File | null>(null);
-  const act = (f: () => Promise<unknown>) => run(async () => { await f(); router.refresh(); });
+  const t = translator(locale), router = useRouter(), { busy, error, doing } = useAction(locale), [reg, setReg] = useState({ no: '', date: '' }), [days, setDays] = useState('15'), [text, setText] = useState(''), [file, setFile] = useState<File | null>(null);
+  const act = (f: () => Promise<unknown>) => doing('op.save', 'ok.save')(async () => { await f(); router.refresh(); });
   if (['collecting', 'generated', 'approved', 'sending', 'failed'].includes(x.status)) return null;
   const set = (s: string) => act(() => call('set_recipient_status', { p_recipient: x.id, p_status: s })), closed = ['resolved', 'fix_confirmed'].includes(x.status);
   const canReg = ['sent', 'delivered', 'redirected'].includes(x.status);
@@ -66,10 +67,10 @@ function Steps({ x, p, locale }: { x: PetitionRecipient; p: Petition; locale: Lo
 }
 /** Depunerea de către petiționar. Linkul către formular nu schimbă nimic: petiția devine „depusă” numai după confirmare. */
 function SelfFiling({ x, p, locale }: { x: PetitionRecipient; p: Petition; locale: Locale }) {
-  const t = translator(locale), router = useRouter(), { busy, error, run } = useAction(locale), [copied, setCopied] = useState(''), [v, setV] = useState({ date: today(), no: '', on: '' }), [file, setFile] = useState<File | null>(null);
+  const t = translator(locale), router = useRouter(), { busy, error, doing } = useAction(locale), [copied, setCopied] = useState(''), [v, setV] = useState({ date: today(), no: '', on: '' }), [file, setFile] = useState<File | null>(null);
   const open = (x.channel === 'self' && x.status === 'approved') || x.status === 'failed', docs = p.documents?.filter((d) => d.recipient_id === x.id) ?? [], pdf = docs.find((d) => d.kind === 'petition'), late = x.channel === 'self' && !!x.sent_at && !docs.some((d) => d.kind === 'proof');
   const extra = p.documents?.filter((d) => d.kind === 'attachment') ?? [], annexes = !!p.report.cover_path || extra.length > 0, note = pick(locale, x.filing_note ?? '', x.filing_note_hu ?? ''), line = buttonVariants({ variant: 'outline', className: 'w-full' });
-  const save = () => run(async () => { const f = new FormData(); f.set('recipient', x.id); if (open) { f.set('date', v.date); f.set('no', v.no); f.set('registered', v.no ? v.on : ''); } if (file) f.set('file', file.type.startsWith('image/') ? new File([await compress(file, 2000)], file.name) : file); await post(`/api/petitions/${p.number}/filed`, f); router.refresh(); });
+  const save = () => doing(open ? 'op.filed' : 'op.file', open ? 'ok.filed' : 'ok.file')(async () => { const f = new FormData(); f.set('recipient', x.id); if (open) { f.set('date', v.date); f.set('no', v.no); f.set('registered', v.no ? v.on : ''); } if (file) f.set('file', file.type.startsWith('image/') ? new File([await compress(file, 2000)], file.name) : file); await post(`/api/petitions/${p.number}/filed`, f); router.refresh(); });
   const copy = (k: string, text: string) => navigator.clipboard.writeText(text).then(() => setCopied(k), () => {});
   const proof = <Field label={t('pd.proof')}><input type="file" accept="application/pdf,image/*" className="min-h-12 w-full" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></Field>;
   if (!open) return late ? <details><summary className="min-h-11 cursor-pointer font-semibold text-brand-ink">{t('pd.addProof')}</summary><form method="post" className="space-y-3 pb-2" onSubmit={(e) => { e.preventDefault(); save(); }}>{proof}<p className="text-muted">{t('pd.private')}</p>{error && <Notice tone="error">{error}</Notice>}<Button type="submit" disabled={busy || !file}>{t('common.add')}</Button></form></details> : null;
@@ -84,14 +85,14 @@ function SelfFiling({ x, p, locale }: { x: PetitionRecipient; p: Petition; local
       {error && <Notice tone="error">{error}</Notice>}<Button type="submit" className="w-full" disabled={busy}><Icon name="check" />{t('pd.filed')}</Button></form></div>;
 }
 function PublishResponse({ s, p, locale }: { s: NonNullable<Petition['responses']>[number]; p: Petition; locale: Locale }) {
-  const t = translator(locale), { busy, error, run } = useAction(locale), [text, setText] = useState(() => redact(s.body ?? '', p.who ?? {})), [ok, setOk] = useState(false), [done, setDone] = useState(false);
+  const t = translator(locale), { busy, error, doing } = useAction(locale), [text, setText] = useState(() => redact(s.body ?? '', p.who ?? {})), [ok, setOk] = useState(false), [done, setDone] = useState(false);
   if (done) return <Notice>{t('pd.pubDone')}</Notice>;
-  return <details><summary className="min-h-11 cursor-pointer font-semibold text-brand-ink">{t('pd.publish')}</summary><form method="post" className="space-y-3 pb-2" onSubmit={(e) => { e.preventDefault(); run(async () => { await call('submit_public_response', { p_response: s.id, p_text: text }); setDone(true); }); }}><p className="text-muted">{t('pd.pubHelp')}</p><Field label={t('pd.pubText')}><Textarea rows={8} required minLength={20} value={text} onChange={(e) => setText(e.target.value)} /></Field>
+  return <details><summary className="min-h-11 cursor-pointer font-semibold text-brand-ink">{t('pd.publish')}</summary><form method="post" className="space-y-3 pb-2" onSubmit={(e) => { e.preventDefault(); doing('op.send', 'ok.review')(async () => { await call('submit_public_response', { p_response: s.id, p_text: text }); setDone(true); }); }}><p className="text-muted">{t('pd.pubHelp')}</p><Field label={t('pd.pubText')}><Textarea rows={8} required minLength={20} value={text} onChange={(e) => setText(e.target.value)} /></Field>
     <label className="flex items-start gap-3"><input type="checkbox" required className="mt-1 size-6 shrink-0 accent-(--brand)" checked={ok} onChange={(e) => setOk(e.target.checked)} />{t('pd.pubCheck')}</label>{error && <Notice tone="error">{error}</Notice>}<Button type="submit" disabled={busy || !ok}>{t('pd.pubSend')}</Button></form></details>;
 }
 export function PetitionDetail({ p, locale }: { p: Petition; locale: Locale }) {
-  const t = translator(locale), router = useRouter(), { busy, error, run } = useAction(locale), retry = p.recipients.some((x) => x.channel !== 'self' && (x.status === 'failed' || x.status === 'sending' || x.status === 'approved')) || p.recipients.some((x) => x.channel === 'self' && x.status === 'approved' && !p.documents?.some((d) => d.kind === 'petition' && d.recipient_id === x.id));
-  const send = () => run(async () => { await post(`/api/petitions/${p.number}/send`, {}); router.refresh(); });
+  const t = translator(locale), router = useRouter(), { busy, error, doing } = useAction(locale), retry = p.recipients.some((x) => x.channel !== 'self' && (x.status === 'failed' || x.status === 'sending' || x.status === 'approved')) || p.recipients.some((x) => x.channel === 'self' && x.status === 'approved' && !p.documents?.some((d) => d.kind === 'petition' && d.recipient_id === x.id));
+  const send = () => doing('op.petitionSend', sentKey)(async () => { const x = await post<Sent>(`/api/petitions/${p.number}/send`, {}); router.refresh(); return x; });
   return (
     <div className="space-y-6">
       {p.collecting && <Card className="space-y-3"><p className="font-display text-lg"><strong className="text-3xl font-extrabold">{p.signatures}</strong> {t(p.signatures === 1 ? 'pt.signature1' : 'pt.signatures')}</p><div className="flex flex-wrap gap-2"><Link className={buttonVariants({ variant: 'outline' })} href={`/petitii/colectiva/${p.number}`}><Icon name="share-network" />{t('pt.public')}</Link><Button disabled={busy} onClick={send}><Icon name="paper-plane-tilt" />{t('pt.collectSend')}</Button></div></Card>}
@@ -109,8 +110,8 @@ export function PetitionDetail({ p, locale }: { p: Petition; locale: Locale }) {
     </div>);
 }
 function ConfirmResponse({ s, p, locale }: { s: NonNullable<Petition['responses']>[number]; p: Petition; locale: Locale }) {
-  const t = translator(locale), router = useRouter(), { busy, error, run } = useAction(locale), [to, setTo] = useState(s.recipient_id ?? p.recipients[0]!.id), [no, setNo] = useState(s.suggested_no ?? ''), [date, setDate] = useState(s.suggested_date ?? ''), [fix, setFix] = useState(s.suggested_fix_on ?? ''), [answer, setAnswer] = useState(false);
-  return <form method="post" className="space-y-2 border-t border-line pt-3" onSubmit={(e) => { e.preventDefault(); run(async () => {
+  const t = translator(locale), router = useRouter(), { busy, error, doing } = useAction(locale), [to, setTo] = useState(s.recipient_id ?? p.recipients[0]!.id), [no, setNo] = useState(s.suggested_no ?? ''), [date, setDate] = useState(s.suggested_date ?? ''), [fix, setFix] = useState(s.suggested_fix_on ?? ''), [answer, setAnswer] = useState(false);
+  return <form method="post" className="space-y-2 border-t border-line pt-3" onSubmit={(e) => { e.preventDefault(); doing('op.save', 'ok.save')(async () => {
     const x = p.recipients.find((r) => r.id === to)!; if (no && date && ['sent', 'delivered', 'redirected'].includes(x.status)) await call('set_registration', { p_recipient: to, p_no: no, p_date: date });
     if (answer) await call('set_recipient_status', { p_recipient: to, p_status: 'answered' }); await call('confirm_response', { p_response: s.id, p_recipient: to, p_fix: fix || null }); router.refresh(); }); }}>
     {(s.suggested_no || s.suggested_date) && <p>{t('pd.found')}</p>}
@@ -120,13 +121,13 @@ function ConfirmResponse({ s, p, locale }: { s: NonNullable<Petition['responses'
     <label className="flex min-h-11 items-center gap-3"><input type="checkbox" className="size-6 accent-(--brand)" checked={answer} onChange={(e) => setAnswer(e.target.checked)} />{t('ps.answered')}</label>{error && <Notice tone="error">{error}</Notice>}<Button type="submit" disabled={busy}>{t('pd.confirmResp')}</Button></form>;
 }
 export function SignForm({ email, saved, google, number, signed, mine, count, locale }: { email: string; saved: SavedDetails | null; google: string; number: string; signed: boolean; mine: boolean; count: number; locale: Locale }) {
-  const t = translator(locale), router = useRouter(), { busy, error, run } = useAction(locale), [who, setWho] = useState<Details>(saved ? fromSaved(saved) : { ...emptyDetails, name: google }), [ok, setOk] = useState(false), [n, setN] = useState(count);
-  if (signed) return <div className="space-y-2"><Notice>{t('pt.signed')} ({n})</Notice>{!mine && <Button variant="ghost" disabled={busy} onClick={() => run(async () => { await call('unsign_petition', { p_number: number }); router.refresh(); })}>{t('pt.unsign')}</Button>}</div>;
-  return <form method="post" className="space-y-3" onSubmit={(e) => { e.preventDefault(); run(async () => { setN(await call<number>('sign_petition', { p_number: number, p_name: who.name, p_address: fullAddress(who) })); router.refresh(); }); }}>
+  const t = translator(locale), router = useRouter(), { busy, error, doing } = useAction(locale), [who, setWho] = useState<Details>(saved ? fromSaved(saved) : { ...emptyDetails, name: google }), [ok, setOk] = useState(false), [n, setN] = useState(count);
+  if (signed) return <div className="space-y-2"><Notice>{t('pt.signed')} ({n})</Notice>{!mine && <Button variant="ghost" disabled={busy} onClick={() => doing('op.save', 'ok.unsign')(async () => { await call('unsign_petition', { p_number: number }); router.refresh(); })}>{t('pt.unsign')}</Button>}</div>;
+  return <form method="post" className="space-y-3" onSubmit={(e) => { e.preventDefault(); doing('op.sign', 'ok.sign')(async () => { setN(await call<number>('sign_petition', { p_number: number, p_name: who.name, p_address: fullAddress(who) })); router.refresh(); }); }}>
     <IdentityFields value={who} onChange={setWho} email={email} google={saved ? undefined : google} locale={locale} phone={false} />
     <label className="flex items-start gap-3"><input type="checkbox" required className="mt-1 size-6 shrink-0 accent-(--brand)" checked={ok} onChange={(e) => setOk(e.target.checked)} />{t('pt.signConsent')}</label>{error && <Notice tone="error">{error}</Notice>}<Button type="submit" className="w-full" disabled={busy || !ok || !isFilled(who)}>{t('pt.sign')}</Button></form>;
 }
 export function DepartmentSelect({ x, options }: { x: PetitionRecipient; options: { id: string; name: string }[] }) {
-  const { run, error } = useAction('ro'), [v, setV] = useState(x.department_id ?? '');
-  return options.length > 0 && <Field label="Compartiment responsabil"><select className="min-h-12 w-full rounded-lg border-2 border-line bg-surface px-3" value={v} onChange={(e) => { const d = e.target.value; run(async () => { await call('assign_department', { p_recipient: x.id, p_department: d || null }); setV(d); }); }}><option value="">Nealocat</option>{options.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>{error && <Notice tone="error">{error}</Notice>}</Field>;
+  const { error, doing } = useAction('ro'), [v, setV] = useState(x.department_id ?? '');
+  return options.length > 0 && <Field label="Compartiment responsabil"><select className="min-h-12 w-full rounded-lg border-2 border-line bg-surface px-3" value={v} onChange={(e) => { const d = e.target.value; doing('op.save', 'ok.save')(async () => { await call('assign_department', { p_recipient: x.id, p_department: d || null }); setV(d); }); }}><option value="">Nealocat</option>{options.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>{error && <Notice tone="error">{error}</Notice>}</Field>;
 }

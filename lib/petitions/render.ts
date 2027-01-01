@@ -1,6 +1,7 @@
 import 'server-only';
 import QRCode from 'qrcode';
 import sharp from 'sharp';
+import { MARK, markPath } from './mark';
 import { staticMap } from '../docs/map';
 import { M, W, type Pdf, type Rgb } from '../docs/pdf';
 import { newPdf } from '../docs/petition';
@@ -59,10 +60,10 @@ function draw(doc: Pdf, p: PetitionDoc) {
   const row = (k: string, v: string, width = CW) => { doc.need(16); const y = doc.y; doc.text(k, { size: 10, color: GREY, gap: 0, width: 128 }); const a = doc.y; doc.y = y; doc.text(v, { size: 10.5, x: 134, width: width - 134, gap: 0 }); doc.y = Math.min(a, doc.y) - 2; };
   const items = (a: string[], mark: (i: number) => string) => a.forEach((s, i) => { doc.need(18); const y = doc.y; doc.text(mark(i), { size: 10.5, bold: true, color: NAVY, gap: 0, x: 8, width: 24 }); doc.y = y; doc.text(`${s.replace(/[.;\s]+$/, '')}${i === a.length - 1 ? '.' : ';'}`, { size: 10.5, x: 30, width: CW - 30, gap: 3 }); });
 
-  // Antet: semnul Huedin360 (borna), fără elemente de identitate ale vreunei autorități
+  // Antet: semnul Huedin360, fără elemente de identitate ale vreunei autorități
   const top = doc.y + 14, bx = M, by = top - 30;
-  doc.path(`${bx} ${by} m ${bx} ${by + 19} l ${bx} ${by + 34} ${bx + 24} ${by + 34} ${bx + 24} ${by + 19} c ${bx + 24} ${by} l h`, NAVY); doc.fill(bx + 2.5, by + 2.5, 19, 13, [255, 255, 255]); doc.fill(bx + 6, by + 10.5, 12, 1.6, NAVY); doc.fill(bx + 6, by + 6, 8, 1.6, NAVY);
-  doc.at('Huedin360', M + 33, by + 16, { size: 15, bold: true, color: NAVY }); doc.at('Platformă civică independentă', M + 33, by + 3, { size: 9, color: GREY });
+  MARK.ink.forEach((d) => doc.path(markPath(d, bx - 1, by - 2, 32), NAVY)); doc.path(markPath(MARK.dot, bx - 1, by - 2, 32), RED);
+  doc.at('Huedin360', M + 39, by + 16, { size: 15, bold: true, color: NAVY }); doc.at('Platformă civică independentă', M + 39, by + 3, { size: 9, color: GREY });
   doc.at(`Referință ${p.number}`, W - M, by + 16, { size: 11, bold: true, color: NAVY, right: true }); doc.at(`Redactată la ${p.date}`, W - M, by + 3, { size: 9, color: GREY, right: true });
   doc.y = by - 9; doc.fill(M, doc.y, CW, 2, NAVY); doc.y -= 10;
   // Previzualizarea nu trebuie confundată cu documentul transmis; „test” apare numai în modul de test.

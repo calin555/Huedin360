@@ -16,11 +16,11 @@ export function AlertsLive({ city }: { city: string }) {
   return null;
 }
 export function AlertForm({ city, locale }: { city: City; locale: Locale }) {
-  const t = translator(locale), router = useRouter(), { busy, error, run } = useAction(locale), [open, setOpen] = useState(false);
+  const t = translator(locale), router = useRouter(), { busy, error, doing } = useAction(locale), [open, setOpen] = useState(false);
   const [f, setF] = useState({ type: 'dogs', title: '', body: '', hours: '24' }), [pos, setPos] = useState<LatLng | null>(null);
   if (!open) return <Button variant="outline" onClick={() => setOpen(true)}><Icon name="siren" />{t('al.new')}</Button>;
   return (
-    <Card className="rise"><form method="post" className="space-y-4" onSubmit={(e) => { e.preventDefault(); run(async () => { if (!pos) throw new Error('H360:LOCATION'); await call('create_alert', { p_city: city.id, p_type: f.type, p_title: f.title, p_body: f.body, p_lat: pos.lat, p_lng: pos.lng, p_hours: +f.hours }); setOpen(false); router.refresh(); }); }}>
+    <Card className="rise"><form method="post" className="space-y-4" onSubmit={(e) => { e.preventDefault(); doing('op.alert', 'ok.alert')(async () => { if (!pos) throw new Error('H360:LOCATION'); await call('create_alert', { p_city: city.id, p_type: f.type, p_title: f.title, p_body: f.body, p_lat: pos.lat, p_lng: pos.lng, p_hours: +f.hours }); setOpen(false); router.refresh(); }); }}>
       <Field label={t('idea.kind')}><Select value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })}>{ALERT_TYPES.map((k) => <option key={k} value={k}>{t(`at.${k}`)}</option>)}</Select></Field>
       <Field label={t('al.titleField')}><Input required minLength={5} maxLength={120} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></Field>
       <Field label={t('al.body')} hint={t('common.optional')}><Textarea maxLength={1000} value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} /></Field>
@@ -33,7 +33,7 @@ export function AlertForm({ city, locale }: { city: City; locale: Locale }) {
 }
 interface Sub { types: string[]; lat: number | null; lng: number | null; radius_m: number }
 export function AlertSubscriptions({ city, userId, initial, locale }: { city: City; userId: string; initial: Sub | null; locale: Locale }) {
-  const t = translator(locale), { busy, error, run } = useAction(locale), [ok, setOk] = useState(false);
+  const t = translator(locale), { busy, error, doing } = useAction(locale), [ok, setOk] = useState(false);
   const [s, setS] = useState<Sub>(initial ?? { types: [], lat: null, lng: null, radius_m: 5000 });
   const up = (p: Partial<Sub>) => { setS((x) => ({ ...x, ...p })); setOk(false); };
   return (
@@ -42,13 +42,13 @@ export function AlertSubscriptions({ city, userId, initial, locale }: { city: Ci
       <Field label={t('al.zone')}><Select value={s.radius_m} onChange={(e) => up({ radius_m: +e.target.value })}>{[500, 1000, 2000, 5000, 20000].map((r) => <option key={r} value={r}>{r < 1000 ? `${r} m` : `${r / 1000} km`}</option>)}</Select></Field>
       <LocationPicker city={city} value={s.lat && s.lng ? { lat: s.lat, lng: s.lng } : null} onChange={(p) => up(p)} locale={locale} />
       {error && <Notice tone="error">{error}</Notice>}
-      <Button disabled={busy} onClick={() => run(async () => { const { error: e } = await browserClient().from('alert_subscriptions').upsert({ user_id: userId, city_id: city.id, ...s }); if (e) throw e; setOk(true); })}>{t(ok ? 'common.saved' : 'common.save')}</Button>
+      <Button disabled={busy} onClick={() => doing('op.save', 'ok.save')(async () => { const { error: e } = await browserClient().from('alert_subscriptions').upsert({ user_id: userId, city_id: city.id, ...s }); if (e) throw e; setOk(true); })}>{t(ok ? 'common.saved' : 'common.save')}</Button>
       <PushToggle locale={locale} />
     </Card>
   );
 }
 export function PushToggle({ locale }: { locale: Locale }) {
-  const t = translator(locale), { busy, error, run } = useAction(locale), [state, setState] = useState<'?' | 'on' | 'off' | 'unsupported' | 'denied' | 'unset'>('?');
+  const t = translator(locale), { busy, error, doing } = useAction(locale), [state, setState] = useState<'?' | 'on' | 'off' | 'unsupported' | 'denied' | 'unset'>('?');
   const vapid = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
   useEffect(() => {
     if (!('serviceWorker' in navigator) || !('PushManager' in window)) return setState('unsupported');
@@ -58,7 +58,7 @@ export function PushToggle({ locale }: { locale: Locale }) {
   }, [vapid]);
   if (state === '?') return null;
   if (state !== 'on' && state !== 'off') return <p className="text-muted">{t(`push.${state}`)}</p>;
-  const toggle = () => run(async () => {
+  const toggle = () => doing('op.save')(async () => {
     const reg = await navigator.serviceWorker.ready, db = browserClient(), cur = await reg.pushManager.getSubscription();
     if (cur) { await db.from('push_subscriptions').delete().eq('endpoint', cur.endpoint); await cur.unsubscribe(); return setState('off'); }
     if (await Notification.requestPermission() !== 'granted') return setState('denied');

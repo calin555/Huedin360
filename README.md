@@ -13,6 +13,17 @@ Platformă civică multi-oraș: hartă de sesizări, confirmări, petiții ofici
 | `npm install`, verificarea de tipuri, `next build` | trec în CI |
 | Tile-uri și gruparea markerelor, email prin Resend, push, realtime, modulul AI, codul QR, imaginile Open Graph | integrate, **neverificate** cu serviciile reale |
 
+## Feedback vizual
+
+Un singur sistem, global. Un buton nou îl primește fără cod în plus.
+
+- `components/Button.tsx`: butonul folosit peste tot. Se blochează și arată rotitorul cât timp operațiunea pornită din el este în curs. Linkurile cu aspect de buton folosesc `buttonVariants`, elementele apăsabile clasa `tap`.
+- `useAction` din `components/client.ts`: `doing('op.x', 'ok.x')(async () => …)` afișează mesajul de așteptare, apoi confirmarea numai dacă funcția s-a încheiat, adică după răspunsul serverului. Eroarea apare ca mesaj clar. Mesajele `op.*` și `ok.*` sunt în `lib/i18n/messages.ts`, în ambele limbi.
+- `components/Feedback.tsx`: apăsare, undă, vibrație, notificări, bara de progres și scheletul paginii următoare. `go(router, url)` înlocuiește `router.push`.
+- Nu există fișiere `loading.tsx`: streamingul ar trimite HTTP 200 și pentru pagini inexistente. Scheletul se afișează din client.
+- Animațiile durează 150–250 ms și se opresc la `prefers-reduced-motion`. Safari pe iPhone nu permite vibrația.
+- Semnul din `components/Logo.tsx` este repetat în `public/icons`, `public/offline.html` și `lib/petitions/mark.ts` (pentru PDF).
+
 ## Pornire
 
 Ai nevoie de Node 22+ și un proiect Supabase nou, separat de alte aplicații.

@@ -63,6 +63,43 @@
 .leaflet-container .leaflet-control-attribution { font-size: 11px; }
 .leaflet-touch .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; }
 
+/* ---------- Feedback comun. Componentele: Button.tsx, Feedback.tsx, Skeleton.tsx ---------- */
+@layer base {
+  :where(.btn, .tap, button, label:has(> input.sr-only)) { position: relative; transition: scale .18s cubic-bezier(.2, .9, .3, 1.2), background-color .18s, border-color .18s, color .18s, box-shadow .2s, filter .18s; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  :where(.btn, .tap, button, label:has(> input.sr-only))::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: currentColor; opacity: 0; pointer-events: none; }
+}
+[data-press] { scale: .96; transition-duration: .09s !important; }
+.tap[data-press] { scale: .985; }
+.btn:active:not(:disabled) { scale: .96; }
+@media (hover: hover) {
+  .btn:not(.btn-flat, :disabled):hover { box-shadow: 0 3px 12px -2px color-mix(in oklab, var(--ink) 26%, transparent); }
+  .btn.bg-brand:not(:disabled):hover { background-color: color-mix(in oklab, var(--brand) 88%, white); }
+  .tap:hover { box-shadow: 0 3px 14px -4px color-mix(in oklab, var(--ink) 24%, transparent); }
+}
+button[aria-busy=true]:disabled { opacity: 1; cursor: progress; }
+.spinner { display: inline-block; width: 1.25rem; height: 1.25rem; flex: none; border-radius: 50%; border: 2.5px solid color-mix(in oklab, currentColor 28%, transparent); border-top-color: currentColor; animation: spin .7s linear infinite; }
+.spinner.absolute { position: absolute; }
+.bone { background: color-mix(in oklab, var(--ink) 9%, var(--bg)); animation: bone 1.2s ease-in-out infinite alternate; }
+.toast { animation: toast-in .22s cubic-bezier(.2, .9, .3, 1.1); }
+.check-draw { fill: none; stroke: #0a7d55; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+[data-theme="dark"] .check-draw { stroke: #4fd1a5; }
+.check-draw circle { stroke-dasharray: 70; animation: draw .25s ease-out both; --len: 70; }
+.check-draw path { stroke-width: 2.6; stroke-dasharray: 16; animation: draw .2s .18s ease-out both; --len: 16; }
+.nav-progress { position: fixed; z-index: 60; inset: 0 0 auto; height: 3px; background: var(--brand-ink); transform-origin: 0 50%; animation: progress 8s cubic-bezier(.05, .8, .2, 1) both; }
+.skeleton-in { animation: fade .15s ease-out; }
+/* Pagina nouă intră discret, fără să miște antetul sau bara de jos. */
+#main > * { animation: page-in .2s ease-out; }
+@keyframes spin { to { rotate: 1turn; } }
+@keyframes bone { from { opacity: 1; } to { opacity: .5; } }
+@keyframes toast-in { from { opacity: 0; translate: 0 -.75rem; scale: .97; } }
+@keyframes draw { from { stroke-dashoffset: var(--len); } to { stroke-dashoffset: 0; } }
+@keyframes progress { from { scale: .08 1; } to { scale: .94 1; } }
+@keyframes fade { from { opacity: 0; } }
+@keyframes page-in { from { opacity: 0; translate: 0 .375rem; } }
 @keyframes rise { from { transform: translateY(1.5rem); opacity: 0; } }
 .rise { animation: rise .22s cubic-bezier(.2, .8, .3, 1); }
-@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  [data-press], .btn:active { scale: none !important; }
+  .nav-progress { scale: .6 1; }
+}
