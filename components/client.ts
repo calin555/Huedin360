@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { errorKey, translator, type Locale } from '@/lib/i18n/messages';
+import { errorKey, translator, type Locale, type MsgKey } from '@/lib/i18n/messages';
 import { browserClient } from '@/lib/supabase/browser';
 
 /** Rulează o acțiune cu stare de așteptare și mesaj de eroare tradus. La lipsa sesiunii duce la autentificare. */
@@ -51,10 +51,15 @@ export async function uploadVideo(file: File) {
   if (error) throw new Error('H360:MEDIA');
   return (await post<{ path: string }>('/api/upload/video', { path }, 'PUT')).path;
 }
-export const locate = () => new Promise<{ lat: number; lng: number }>((ok, no) => {
-  if (!navigator.geolocation) return no(new Error('gps'));
-  navigator.geolocation.getCurrentPosition((p) => ok({ lat: p.coords.latitude, lng: p.coords.longitude }), no, { enableHighAccuracy: true, timeout: 10_000, maximumAge: 30_000 });
-});
+/** Întâi GPS precis; dacă nu răspunde (în clădiri, semnal slab), poziția aproximativă din rețea. Refuzul utilizatorului nu se reîncearcă. */
+export const locate = async () => {
+  if (!navigator.geolocation) throw Object.assign(new Error('gps'), { code: 2 });
+  const get = (o: PositionOptions) => new Promise<{ lat: number; lng: number }>((ok, no) => navigator.geolocation.getCurrentPosition((p) => ok({ lat: p.coords.latitude, lng: p.coords.longitude }), no, o));
+  try { return await get({ enableHighAccuracy: true, timeout: 8_000, maximumAge: 60_000 }); }
+  catch (e) { if ((e as { code?: number }).code === 1) throw e; return get({ enableHighAccuracy: false, timeout: 12_000, maximumAge: 600_000 }); }
+};
+/** Mesajul spune ce e de făcut: altă cauză, alt remediu. */
+export const locateError = (e: unknown): MsgKey => (/FBAN|FBAV|Instagram|TikTok|musical_ly|Bytedance|; wv\)/i.test(navigator.userAgent) ? 'map.gpsInApp' : (e as { code?: number })?.code === 1 ? 'map.gpsDenied' : 'map.noGps');
 
 // Draft local, cu tot cu fotografii.
 const db = () => new Promise<IDBDatabase>((ok, no) => {
