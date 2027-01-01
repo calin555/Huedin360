@@ -3,21 +3,30 @@ import { useCallback, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { errorKey, translator, type Locale, type MsgKey } from '@/lib/i18n/messages';
 import { browserClient } from '@/lib/supabase/browser';
+import { beginOp, go } from './feedback-store';
 
-/** Rulează o acțiune cu stare de așteptare și mesaj de eroare tradus. La lipsa sesiunii duce la autentificare. */
+/** Ce se spune cât timp operațiunea rulează și după ce serverul a confirmat-o. `ok` poate depinde de răspuns. */
+export interface Say<R = unknown> { wait?: MsgKey; ok?: MsgKey | ((r: R) => MsgKey | undefined) }
+/**
+ * Rulează o acțiune cu stare de așteptare și mesaj de eroare tradus. La lipsa sesiunii duce la autentificare.
+ * `doing('op.report', 'ok.report')(fn)` anunță și operațiunea; `run(fn)` rămâne pentru încărcări de fundal.
+ * Confirmarea apare numai după ce `fn` s-a încheiat fără eroare, deci după răspunsul serverului.
+ */
 export function useAction(locale: Locale) {
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), router = useRouter();
-  const run = useCallback(async <R,>(fn: () => Promise<R>): Promise<R | undefined> => {
+  const run = useCallback(async <R,>(fn: () => Promise<R>, say?: Say<R>): Promise<R | undefined> => {
+    const t = translator(locale), op = beginOp(say?.wait && t(say.wait));
     setBusy(true); setError('');
-    try { return await fn(); }
+    try { const r = await fn(), k = typeof say?.ok === 'function' ? say.ok(r) : say?.ok; op.ok(k && t(k)); return r; }
     catch (e) {
       const msg = (e as { message?: string }).message ?? '';
-      const key = /permission denied|JWT/.test(msg) ? 'e.AUTH' : errorKey(msg);
-      if (key === 'e.AUTH') router.push(`/autentificare?next=${encodeURIComponent(location.pathname + location.search)}`);
-      setError(translator(locale)(key));
+      const key = /permission denied|JWT/.test(msg) ? 'e.AUTH' : !navigator.onLine || /Failed to fetch|NetworkError|Load failed/i.test(msg) ? 'e.OFFLINE' : errorKey(msg);
+      if (key === 'e.AUTH') go(router, `/autentificare?next=${encodeURIComponent(location.pathname + location.search)}`);
+      setError(t(key)); op.fail(t(key));
     } finally { setBusy(false); }
   }, [locale, router]);
-  return { busy, error, run, setError };
+  const doing = <R,>(wait?: MsgKey, ok?: Say<R>['ok']) => <Q extends R>(fn: () => Promise<Q>) => run<Q>(fn, { wait, ok });
+  return { busy, error, run, doing, setError };
 }
 export async function call<R>(name: string, args: Record<string, unknown> = {}): Promise<R> {
   const { data, error } = await browserClient().rpc(name, args);

@@ -1,19 +1,26 @@
 'use client';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { errorKey, translator, type Locale } from '@/lib/i18n/messages';
+import { errorKey, translator, type Locale, type MsgKey } from '@/lib/i18n/messages';
 import type { PetitionContent } from '@/lib/petitions/content';
 import type { Method, Plan, PlanRecipient } from '@/lib/petitions/text';
 import type { ReportDetail } from '@/lib/types';
 import { browserClient } from '@/lib/supabase/browser';
 import { fmtDate } from '@/lib/util';
 import { call, compress, post, useAction } from './client';
+import { go } from './feedback-store';
 import { emptyDetails, fromSaved, fullAddress, IdentityFields, isFilled, saveDetails, type Details, type SavedDetails } from './Identity';
+import { Spinner } from './Button';
+import { SkeletonList } from './Skeleton';
 import { Button, buttonVariants, Card, Field, Icon, Input, Notice, Textarea } from './ui';
 
 /** Datele personale rămân în filă până la trimitere; textele se salvează ca ciornă în cont, fără nume, adresă sau telefon. */
 const read = (k: string) => { try { return JSON.parse(sessionStorage.getItem(k) ?? 'null'); } catch { return null; } };
 const keep = (k: string, v: unknown) => { try { if (v) sessionStorage.setItem(k, JSON.stringify(v)); else sessionStorage.removeItem(k); } catch { /* stocare indisponibilă */ } };
+
+/** Ce a răspuns serverul. Confirmarea de trimitere apare numai dacă niciun email nu a eșuat. */
+export interface Sent { number: string; sent: number; failed: number; prepared?: number }
+export const sentKey = (x: Sent): MsgKey | undefined => (x.failed ? undefined : x.sent ? 'ok.petitionSent' : 'ok.petitionReady');
 
 type Contents = Record<string, PetitionContent>;
 export interface PetitionDraft { on: Record<string, boolean>; contents: Contents; details: string; how?: Record<string, Method>; firms?: Record<string, string> }
@@ -32,9 +39,9 @@ export function LinesField({ label, value, onChange, rows = 5 }: { label: string
 }
 const DANGER = ['public_safety', 'flood', 'dangerous_animals', 'manhole', 'dangerous_tree', 'pollution', 'building'];
 export function PetitionWizard({ r, email, saved, google, locale, draft }: { r: ReportDetail; email: string; saved: SavedDetails | null; google: string; locale: Locale; draft: PetitionDraft | null }) {
-  const t = translator(locale), router = useRouter(), { busy, error, run, setError } = useAction(locale), key = useRef('');
+  const t = translator(locale), router = useRouter(), { busy, error, setError, doing } = useAction(locale), key = useRef('');
   const [plan, setPlan] = useState<Plan | null>(null), [who, setWho] = useState<Details>(saved ? fromSaved(saved) : { ...emptyDetails, name: google }), [on, setOn] = useState<Record<string, boolean>>({}), [contents, setContents] = useState<Contents>(draft?.contents ?? {}), [details, setDetails] = useState(draft?.details ?? '');
-  const [ok, setOk] = useState(false), [collective, setCollective] = useState(false), [how, setHow] = useState<Record<string, Method>>(draft?.how ?? {}), [firms, setFirms] = useState<Record<string, string>>(draft?.firms ?? {}), [buyer, setBuyer] = useState<Record<string, boolean | undefined>>({}), [store, setStore] = useState(!!saved), [making, setMaking] = useState(false);
+  const [ok, setOk] = useState(false), [collective, setCollective] = useState(false), [how, setHow] = useState<Record<string, Method>>(draft?.how ?? {}), [firms, setFirms] = useState<Record<string, string>>(draft?.firms ?? {}), [buyer, setBuyer] = useState<Record<string, boolean | undefined>>({}), [store, setStore] = useState(!!saved);
   const whoKey = `h360-draft:${email}:who`, identity = useRef<HTMLFieldSetElement>(null), docs = useRef<HTMLElement>(null);
   useEffect(() => {
     key.current = crypto.randomUUID(); const w = read(whoKey) as Details | null;
@@ -52,21 +59,21 @@ export function PetitionWizard({ r, email, saved, google, locale, draft }: { r: 
     const h = setTimeout(async () => { const db = browserClient(), { data } = await db.auth.getUser(); if (data.user) await db.from('petition_drafts').upsert({ user_id: data.user.id, report_id: r.id, content: { on, contents, details, how, firms }, updated_at: new Date().toISOString() }); }, 1000);
     return () => clearTimeout(h);
   }, [plan, on, contents, details, how, firms, r.id]);
-  if (!plan) return error ? <Notice tone="error">{error}</Notice> : <p role="status">{t('pt.finding')}</p>;
+  if (!plan) return error ? <Notice tone="error">{error}</Notice> : <div className="space-y-4"><p role="status" className="flex items-center gap-2 font-semibold"><Spinner className="text-brand-ink" />{t('pt.finding')}</p><SkeletonList n={3} /></div>;
   const danger = DANGER.includes(r.category), chosen = plan.recipients.filter((x) => on[x.institution_id]), ready = chosen.length > 0 && chosen.every((x) => contents[x.institution_id]), filled = isFilled(who), method = (x: PlanRecipient): Method => (x.methods.includes(how[x.institution_id]!) ? how[x.institution_id]! : x.methods[0]!), part = (x: PlanRecipient) => ({ institution_id: x.institution_id, content: contents[x.institution_id], method: method(x), ...(x.regime === 'consumer' ? { trader: firms[x.institution_id] ?? '' } : {}) }), person = { name: who.name, address: fullAddress(who), phone: who.phone };
-  const generate = () => run(async () => {
-    if (!chosen.length) throw new Error('H360:RECIPIENTS'); const buy = chosen.filter((x) => x.regime === 'consumer'); if (buy.some((x) => !buyer[x.institution_id] || (firms[x.institution_id]?.trim().length ?? 0) < 3)) throw new Error('H360:CONSUMER'); setMaking(true);
-    try { const made = await post<Contents>('/api/petitions/draft', { report: r.id, institutions: chosen.map((x) => x.institution_id), details, traders: Object.fromEntries(buy.map((x) => [x.institution_id, firms[x.institution_id]!.trim()])) }); setContents({ ...contents, ...made }); setOk(false); setTimeout(() => docs.current?.scrollIntoView({ behavior: 'smooth' }), 50); } finally { setMaking(false); }
+  const generate = () => doing('op.petitionGen', 'ok.petitionGen')(async () => {
+    if (!chosen.length) throw new Error('H360:RECIPIENTS'); const buy = chosen.filter((x) => x.regime === 'consumer'); if (buy.some((x) => !buyer[x.institution_id] || (firms[x.institution_id]?.trim().length ?? 0) < 3)) throw new Error('H360:CONSUMER');
+    const made = await post<Contents>('/api/petitions/draft', { report: r.id, institutions: chosen.map((x) => x.institution_id), details, traders: Object.fromEntries(buy.map((x) => [x.institution_id, firms[x.institution_id]!.trim()])) }); setContents({ ...contents, ...made }); setOk(false); setTimeout(() => docs.current?.scrollIntoView({ behavior: 'smooth' }), 50);
   });
   const pdf = (list: PlanRecipient[], download?: boolean) => {
     if (!filled) { setError(t('e.PETITIONER')); identity.current?.scrollIntoView({ behavior: 'smooth' }); identity.current?.querySelector('input')?.focus({ preventScroll: true }); return; }
     const w = download ? null : window.open('', '_blank');   // deschis în gestul utilizatorului, altfel telefonul îl blochează
-    return run(() => openPdf('/api/petitions/preview', { report: r.id, ...person, recipients: list.map(part) }, w, download ? `petitie-${r.public_id}.pdf` : undefined));
+    return doing('op.pdf', download ? 'ok.pdf' : undefined)(() => openPdf('/api/petitions/preview', { report: r.id, ...person, recipients: list.map(part) }, w, download ? `petitie-${r.public_id}.pdf` : undefined));
   };
-  const send = () => run(async () => {
+  const send = () => doing(chosen.some((x) => method(x) === 'email') && !collective ? 'op.petitionSend' : 'op.petitionPrep', (x: Sent) => (collective ? 'ok.petitionCommon' : sentKey(x)))(async () => {
     if (store) await saveDetails(who);
-    const x = await post<{ number: string }>('/api/petitions', { report: r.id, ...person, key: key.current, collective, approved: true, recipients: chosen.map(part) });
-    router.push(`/petitii/${x.number}`);
+    const x = await post<Sent>('/api/petitions', { report: r.id, ...person, key: key.current, collective, approved: true, recipients: chosen.map(part) });
+    go(router, `/petitii/${x.number}`); return x;
   });
   return (
     <form method="post" className="space-y-8" onSubmit={(e) => { e.preventDefault(); if (!ready) return setError(t('e.RECIPIENTS')); send(); }}>
@@ -91,7 +98,7 @@ export function PetitionWizard({ r, email, saved, google, locale, draft }: { r: 
           </div>); })}
       </fieldset>
       <section className="space-y-3"><Field label={t('pt.details')}><Textarea lang="ro" rows={3} maxLength={1500} value={details} placeholder={t('pt.detailsPh')} onChange={(e) => setDetails(e.target.value)} /></Field><p className="text-muted">{t('pt.detailsHelp')}</p>
-        <Button className="min-h-14 w-full font-display text-lg" variant={ready ? 'outline' : 'default'} disabled={busy || !chosen.length} onClick={generate}><Icon name="sparkle" />{t(making ? 'pt.making' : ready ? 'pt.regenerate' : 'pt.generate')}</Button>{ready && <p className="text-muted">{t('pt.regenHelp')}</p>}</section>
+        <Button className="min-h-14 w-full font-display text-lg" variant={ready ? 'outline' : 'default'} disabled={busy || !chosen.length} onClick={generate}><Icon name="sparkle" />{t(ready ? 'pt.regenerate' : 'pt.generate')}</Button>{ready && <p className="text-muted">{t('pt.regenHelp')}</p>}</section>
       {ready && <>
         <section ref={docs} className="scroll-mt-20 space-y-3"><h2>{t('pt.texts')}</h2><p className="text-muted">{t('pt.textsHelp')}</p>{chosen.map((x) => <ContentEditor key={x.institution_id} x={x} open={chosen.length === 1} value={contents[x.institution_id]!} onChange={(c) => setContents((all) => ({ ...all, [x.institution_id]: c }))} onPdf={() => pdf([x])} busy={busy} locale={locale} />)}</section>
         <Attachments report={r.id} locale={locale} />
@@ -108,10 +115,10 @@ export function PetitionWizard({ r, email, saved, google, locale, draft }: { r: 
 }
 type Attached = { id: string; name: string; size: number };
 function Attachments({ report, locale }: { report: string; locale: Locale }) {
-  const t = translator(locale), { busy, error, run } = useAction(locale), [list, setList] = useState<Attached[]>([]);
+  const t = translator(locale), { busy, error, doing } = useAction(locale), [list, setList] = useState<Attached[]>([]);
   useEffect(() => { call<Attached[]>('my_attachments', { p_report: report }).then(setList, () => {}); }, [report]);
-  const add = (files: FileList | null) => run(async () => { for (const f of [...(files ?? [])]) { const d = new FormData(); d.set('report', report); d.set('file', f.type.startsWith('image/') ? new File([await compress(f, 2000)], f.name) : f); setList(await post<Attached[]>('/api/petitions/attachments', d)); } });
-  return <section className="space-y-2"><h2>{t('at.title')}</h2><p className="text-muted">{t('at.help')}</p>{list.length > 0 && <ul className="divide-y divide-line">{list.map((a) => <li key={a.id} className="flex items-center justify-between gap-3 py-1"><span className="min-w-0 break-all">{a.name} <span className="text-muted">{Math.max(1, Math.round(a.size / 1024))} KB</span></span><Button size="sm" variant="ghost" disabled={busy} aria-label={`${t('common.delete')}: ${a.name}`} onClick={() => run(async () => { await post('/api/petitions/attachments', { id: a.id }, 'DELETE'); setList(list.filter((x) => x.id !== a.id)); })}><Icon name="trash" /></Button></li>)}</ul>}
+  const add = (files: FileList | null) => doing('op.file', 'ok.file')(async () => { for (const f of [...(files ?? [])]) { const d = new FormData(); d.set('report', report); d.set('file', f.type.startsWith('image/') ? new File([await compress(f, 2000)], f.name) : f); setList(await post<Attached[]>('/api/petitions/attachments', d)); } });
+  return <section className="space-y-2"><h2>{t('at.title')}</h2><p className="text-muted">{t('at.help')}</p>{list.length > 0 && <ul className="divide-y divide-line">{list.map((a) => <li key={a.id} className="flex items-center justify-between gap-3 py-1"><span className="min-w-0 break-all">{a.name} <span className="text-muted">{Math.max(1, Math.round(a.size / 1024))} KB</span></span><Button size="sm" variant="ghost" disabled={busy} aria-label={`${t('common.delete')}: ${a.name}`} onClick={() => doing('op.remove', 'ok.remove')(async () => { await post('/api/petitions/attachments', { id: a.id }, 'DELETE'); setList(list.filter((x) => x.id !== a.id)); })}><Icon name="trash" /></Button></li>)}</ul>}
     {list.length < 5 && <label className={buttonVariants({ variant: 'outline', className: 'cursor-pointer' })}><Icon name="plus" />{t('at.add')}<input type="file" multiple accept="application/pdf,image/*" className="sr-only" disabled={busy} onChange={(e) => { add(e.target.files); e.target.value = ''; }} /></label>}{error && <Notice tone="error">{error}</Notice>}</section>;
 }
 function ContentEditor({ x, value: v, onChange, onPdf, open, busy, locale }: { x: PlanRecipient; value: PetitionContent; onChange: (c: PetitionContent) => void; onPdf: () => void; open: boolean; busy: boolean; locale: Locale }) {

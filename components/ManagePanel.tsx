@@ -7,11 +7,11 @@ import { call, compress, uploadImage, useAction } from './client';
 import { Button, Card, Field, Input, Notice, Select, Textarea } from './ui';
 
 export function ManagePanel({ r, institutions, locale }: { r: ReportDetail; institutions: { id: string; name: string }[]; locale: Locale }) {
-  const t = translator(locale), router = useRouter(), { busy, error, run } = useAction(locale), [ok, setOk] = useState(false);
+  const t = translator(locale), router = useRouter(), { busy, error, doing } = useAction(locale), [ok, setOk] = useState(false);
   const allowed: Status[] = r.can_manage ? ['confirmed', 'submitted', 'in_review', 'in_progress', 'resolved', 'reopened', 'rejected'] : ['in_review', 'in_progress', 'resolved', 'rejected'];
   const [status, setStatus] = useState<Status>(allowed.includes(r.status) ? r.status : allowed[0]!), [note, setNote] = useState(''), [resp, setResp] = useState(r.institution_response ?? ''), [reg, setReg] = useState(r.registration_no ?? '');
   const [proof, setProof] = useState(''), [when, setWhen] = useState(''), [target, setTarget] = useState('');
-  const act = (fn: () => Promise<unknown>) => { setOk(false); return run(async () => { await fn(); setOk(true); router.refresh(); }); };
+  const act = (fn: () => Promise<unknown>) => { setOk(false); return doing('op.save', 'ok.save')(async () => { await fn(); setOk(true); router.refresh(); }); };
   return (
     <Card className="space-y-6 border-2 border-brand-ink">
       <h2>{t('m.title')}</h2>

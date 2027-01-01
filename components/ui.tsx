@@ -1,4 +1,3 @@
-import { cva, type VariantProps } from 'class-variance-authority';
 import type { ComponentProps, ReactNode } from 'react';
 import { CATEGORY_ICONS, UI_ICONS, type IconName } from '@/lib/icons';
 import { count, translator, type Locale } from '@/lib/i18n/messages';
@@ -12,22 +11,8 @@ export function Icon({ name, className }: { name: IconName; className?: string }
 export function CategoryIcon({ name, className }: { name: string; className?: string }) {
   return <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" className={cn('size-5 shrink-0', className)} dangerouslySetInnerHTML={{ __html: CATEGORY_ICONS[name] ?? CATEGORY_ICONS.warning! }} />;
 }
-export const buttonVariants = cva('inline-flex items-center justify-center gap-2 rounded-lg font-semibold text-center transition-colors min-h-12 px-4 py-2 leading-tight', {
-  variants: {
-    variant: {
-      default: 'bg-brand text-on-brand hover:brightness-110',
-      outline: 'border-2 border-line bg-surface text-ink hover:border-brand-ink',
-      on: 'border-2 border-brand-ink bg-surface text-brand-ink',
-      ghost: 'text-brand-ink hover:bg-sunken',
-      danger: 'border-2 border-danger text-danger bg-surface',
-    },
-    size: { default: '', sm: 'min-h-11 px-3 text-[.95rem]', icon: 'size-12 p-0' },
-  },
-  defaultVariants: { variant: 'default', size: 'default' },
-});
-export function Button({ className, variant, size, ...p }: ComponentProps<'button'> & VariantProps<typeof buttonVariants>) {
-  return <button type="button" {...p} className={cn(buttonVariants({ variant, size }), className)} />;
-}
+export { Button } from './Button';
+export { buttonVariants } from './variants';
 const control = 'w-full rounded-lg border-2 border-line bg-surface text-ink px-3 min-h-12 placeholder:text-muted focus:border-brand-ink aria-invalid:border-danger aria-invalid:focus:border-danger aria-invalid:outline-danger';
 export const Input = ({ className, ...p }: ComponentProps<'input'>) => <input {...p} className={cn(control, className)} />;
 export const Textarea = ({ className, ...p }: ComponentProps<'textarea'>) => <textarea rows={3} {...p} className={cn(control, 'py-2', className)} />;

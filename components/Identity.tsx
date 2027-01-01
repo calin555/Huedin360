@@ -26,11 +26,11 @@ export function IdentityFields({ value: v, onChange, email, google, locale, phon
     <p>{t('sub.email')}: <strong>{email}</strong></p></>;
 }
 export function DetailsForm({ saved, email, google, locale }: { saved: SavedDetails | null; email: string; google: string; locale: Locale }) {
-  const t = translator(locale), router = useRouter(), { busy, error, run } = useAction(locale), [open, setOpen] = useState(false), [v, setV] = useState<Details>(saved ? fromSaved(saved) : { ...emptyDetails, name: google }), [ok, setOk] = useState(false);
+  const t = translator(locale), router = useRouter(), { busy, error, doing } = useAction(locale), [open, setOpen] = useState(false), [v, setV] = useState<Details>(saved ? fromSaved(saved) : { ...emptyDetails, name: google }), [ok, setOk] = useState(false);
   return <Card className="space-y-3"><h2>{t('id.title')}</h2><p className="text-muted">{t('id.help')}</p>
     {saved && !open && <p><strong>{saved.name}</strong>, {fullAddress(fromSaved(saved))}{saved.phone && `, ${saved.phone}`}<span className="block text-muted">{t('id.confirmed')} {fmtDate(saved.confirmed_at, locale)}</span></p>}
-    {!open ? <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => setOpen(true)}>{t(saved ? 'id.edit' : 'id.add')}</Button>{saved && <Button variant="ghost" disabled={busy} onClick={() => run(async () => { await call('delete_details'); setV(emptyDetails); router.refresh(); })}>{t('id.delete')}</Button>}</div>
-      : <form method="post" className="space-y-3" onSubmit={(e) => { e.preventDefault(); run(async () => { await saveDetails(v); setOpen(false); setOk(false); router.refresh(); }); }}>
+    {!open ? <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => setOpen(true)}>{t(saved ? 'id.edit' : 'id.add')}</Button>{saved && <Button variant="ghost" disabled={busy} onClick={() => doing('op.remove', 'ok.remove')(async () => { await call('delete_details'); setV(emptyDetails); router.refresh(); })}>{t('id.delete')}</Button>}</div>
+      : <form method="post" className="space-y-3" onSubmit={(e) => { e.preventDefault(); doing('op.save', 'ok.save')(async () => { await saveDetails(v); setOpen(false); setOk(false); router.refresh(); }); }}>
         <IdentityFields value={v} onChange={setV} email={email} google={google} locale={locale} />
         <label className="flex items-start gap-3"><input type="checkbox" required className="mt-1 size-6 shrink-0 accent-(--brand)" checked={ok} onChange={(e) => setOk(e.target.checked)} />{t('id.confirm')}</label>
         <div className="flex gap-2"><Button type="submit" disabled={busy || !ok || !isFilled(v)}>{t('common.save')}</Button><Button variant="ghost" onClick={() => setOpen(false)}>{t('common.cancel')}</Button></div></form>}

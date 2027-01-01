@@ -3,6 +3,7 @@ import { headers } from 'next/headers';
 import type { ReactNode } from 'react';
 import { getI18n } from '@/lib/i18n/server';
 import { siteUrl } from '@/lib/util';
+import { Feedback } from '@/components/Feedback';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -18,7 +19,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   return (
     <html lang={locale} suppressHydrationWarning>
       <head><script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: `try{var d=localStorage.getItem('theme')}catch(e){}document.documentElement.dataset.theme=d||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')` }} /></head>
-      <body><a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-surface focus:p-3">{t('nav.skip')}</a>{children}</body>
+      <body><a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-surface focus:p-3">{t('nav.skip')}</a>{children}<Feedback locale={locale} /></body>
     </html>
   );
 }
