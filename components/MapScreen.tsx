@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { pick, translator, type Locale } from '@/lib/i18n/messages';
 import { OPEN_STATUSES, STATUSES, type Category, type City, type Report } from '@/lib/types';
 import { cn } from '@/lib/util';
-import { call, locate, useAction } from './client';
+import { call, locate, locateError, useAction } from './client';
 import { LeafletMap, type LatLng } from './LeafletMap';
 import { ReportCard } from './ReportCard';
 import { Button, Icon, Input, Select } from './ui';
@@ -25,7 +25,8 @@ export function MapScreen({ city, categories, initial, locale }: { city: City; c
   const active = Object.values(f).filter(Boolean).length;
   const go = (p: LatLng, zoom = 17) => setFly({ ...p, zoom, n: Date.now() });
 
-  const findMe = async () => { setError(''); try { const p = await locate(); setMe(p); go(p); return p; } catch { setError(t('map.noGps')); } };
+  const [locating, setLocating] = useState(false);
+  const findMe = async () => { setError(''); setLocating(true); try { const p = await locate(); setMe(p); go(p); return p; } catch (e) { setError(t(locateError(e))); } finally { setLocating(false); } };
   const nearby = async () => {
     if (near) return setNear(null);
     const p = me ?? await findMe(); if (!p) return;
@@ -67,10 +68,11 @@ export function MapScreen({ city, categories, initial, locale }: { city: City; c
             {active > 0 && <Button variant="ghost" size="sm" className="col-span-2" onClick={() => setF(NONE)}>{t('filter.reset')}</Button>}
           </div>
         )}
-        {error && <p role="alert" className="rounded-lg bg-surface border-2 border-danger text-danger font-semibold px-3 py-2">{error}</p>}
-        {!error && shown.length === 0 && <p role="status" className="rounded-lg bg-surface border border-line px-3 py-2">{t(initial.length ? 'map.none' : 'map.empty')}</p>}
+        {locating && <p role="status" className="rounded-lg bg-surface border border-line px-3 py-2">{t('map.locating')}</p>}
+        {error && <div role="alert" className="flex items-start rounded-lg bg-surface border-2 border-danger text-danger font-semibold pl-3"><p className="min-w-0 flex-1 py-2">{error}</p><button type="button" onClick={() => setError('')} aria-label={t('common.close')} className="grid size-12 shrink-0 place-items-center"><Icon name="x" /></button></div>}
+        {!error && !locating && shown.length === 0 && <p role="status" className="rounded-lg bg-surface border border-line px-3 py-2">{t(initial.length ? 'map.none' : 'map.empty')}</p>}
       </div>
-      {view === 'map' && <Button variant="outline" size="icon" aria-label={t('map.locate')} onClick={findMe} className="absolute right-3 bottom-52 z-10 shadow"><Icon name="crosshair" /></Button>}
+      {view === 'map' && <Button variant="outline" size="icon" aria-label={t('map.locate')} disabled={locating} onClick={findMe} className="absolute right-3 bottom-52 z-10 shadow"><Icon name="crosshair" /></Button>}
       {view === 'map' && selected && (
         <div className={cn('rise absolute inset-x-3 bottom-24 z-20 max-w-lg mx-auto')} key={selected.id}>
           <ReportCard r={selected} city={city.slug} locale={locale} className="pr-12 shadow-xl" />

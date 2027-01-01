@@ -57,7 +57,7 @@ export function LeafletMap(p: MapProps) {
       await import('leaflet.markercluster'); await import('leaflet.heat');
       if (dead || !el.current) return;
       const { center, zoom, boundary, onCenter } = props.current;
-      const m = L.map(el.current, { zoomControl: false, preferCanvas: true }).setView([center.lat, center.lng], zoom);
+      const m = L.map(el.current, { zoomControl: false, minZoom: 11, preferCanvas: true }).setView([center.lat, center.lng], zoom);
       L.control.zoom({ position: 'bottomright' }).addTo(m);
       L.tileLayer(TILE, { attribution: ATTR, maxZoom: 19 }).addTo(m);
       if (boundary) {
