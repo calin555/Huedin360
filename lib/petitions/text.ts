@@ -1,6 +1,8 @@
-import type { LegalRef } from './content';
+import type { LegalRef, Regime } from './content';
 
-export interface PlanRecipient { institution_id: string; name: string; kind: string; department: string | null; legals: LegalRef[]; role: 'primary' | 'secondary'; reason: string; certainty: 'high' | 'medium' | 'low'; legal: string | null; legal_summary: string | null; legal_url: string | null; address: string | null; email: string | null; email_source: string | null; email_verified_on: string | null; form: string | null; phone: string | null; website: string | null; competences: string | null; already: boolean; others: number }
+export type Method = 'email' | 'form' | 'pdf';
+
+export interface PlanRecipient { institution_id: string; name: string; kind: string; department: string | null; legals: LegalRef[]; role: 'primary' | 'secondary'; reason: string; certainty: 'high' | 'medium' | 'low'; legal: string | null; legal_summary: string | null; legal_url: string | null; address: string | null; email: string | null; email_source: string | null; email_verified_on: string | null; form: string | null; regime: Regime; methods: Method[]; filing_note: string | null; filing_note_hu: string | null; phone: string | null; website: string | null; competences: string | null; already: boolean; others: number }
 export interface Plan { recipients: PlanRecipient[]; road_dependent: boolean; road: { ref: string | null; name: string | null; road_class: string; administrator: string; certainty: string; explanation: string } | null; needs_verification: boolean; mode: 'sandbox' | 'live'; ai?: boolean }
 
 /** Caută numărul și data de înregistrare într-un răspuns. Rezultatul este doar o sugestie pe care o confirmă cetățeanul. */
