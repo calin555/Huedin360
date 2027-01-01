@@ -1,0 +1,5 @@
+-- Formularul Jandarmeriei, verificat la 01.01.2027: este național, fără alegerea județului; numărul de înregistrare vine pe email.
+update public.institutions set filing_note='Formularul este național și nu are câmp pentru județ. Textul copiat începe cu numele inspectoratului din Cluj, păstrează-l. Completează emailul: acolo primești automat numărul de înregistrare. Poți atașa PDF, imagini sau arhiva cu anexe, sub 15 MB.',
+  filing_note_hu='Az űrlap országos, megyét nem lehet választani. A másolt szöveg a Kolozs megyei felügyelőség nevével kezdődik, hagyd benne. Add meg az e-mail címedet: oda érkezik automatikusan az iktatószám. PDF, kép vagy a mellékletek archívuma csatolható, 15 MB alatt.'
+  where name='Inspectoratul de Jandarmi Județean Cluj' and city_id=(select id from public.cities where slug='huedin');
+update public.institution_contacts set purpose='Formularul oficial de petiții al Jandarmeriei Române, verificat', verified_on='2027-01-01' where value='https://www.jandarmeriaromana.ro/petitii-online';
