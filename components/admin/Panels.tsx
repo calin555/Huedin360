@@ -29,12 +29,20 @@ export function Moderation({ cityId, slug }: { cityId: string; slug: string }) {
     <section><h2 className="mb-3">Rezolvări contestate</h2>{data?.reopen.length ? <ul className="space-y-3">{data.reopen.map((q) => <li key={q.id}><Card className="space-y-2"><p><strong>{q.description}</strong></p><p>{q.reason}</p><p className="text-muted">{fmtDateTime(q.created_at, 'ro')}. {link(q.public_id)}</p>
       <div className="flex gap-2"><Button size="sm" disabled={busy} onClick={() => act(() => call('change_status', { p_report: q.report_id, p_status: 'reopened', p_note: q.reason }))}>Redeschide</Button><Button size="sm" variant="outline" disabled={busy} onClick={() => act(() => call('decline_reopen', { p_id: q.id }))}>Respinge contestația</Button></div></Card></li>)}</ul> : <p className="text-muted">Nicio contestație deschisă.</p>}</section></div>;
 }
-export function AdminReports({ cityId, slug }: { cityId: string; slug: string }) {
+interface Author { name: string | null; email: string | null; hidden: boolean }
+/** Autorul se vede numai aici, de către administratori. Pe site rămâne regula aleasă de cetățean. */
+function AuthorLine({ a }: { a?: Author }) {
+  return a ? <p className="px-1 pt-1 break-words"><span className="text-muted">Raportată de:</span> {a.name ? <><strong>{a.name}</strong>{a.email && <>, <a className="text-link break-all" href={`mailto:${a.email}`}>{a.email}</a></>}{a.hidden && <span className="text-muted"> (nume ascuns pe site)</span>}</> : 'cont șters'}</p> : null;
+}
+export function AdminReports({ cityId, slug, isAdmin }: { cityId: string; slug: string; isAdmin: boolean }) {
   const [q, setQ] = useState(''), [term, setTerm] = useState(''), [status, setStatus] = useState(''), [hidden, setHidden] = useState(false);
-  const { data, error } = useLoad(() => call<Report[]>('list_reports', { p_city: cityId, p_search: term || null, p_statuses: status ? [status] : null, p_hidden: hidden, p_limit: 100 }), [cityId, term, status, hidden]);
+  const { data, error } = useLoad(async () => {
+    const list = await call<Report[]>('list_reports', { p_city: cityId, p_search: term || null, p_statuses: status ? [status] : null, p_hidden: hidden, p_limit: 100 });
+    return { list, authors: isAdmin && list.length ? await call<Record<string, Author>>('report_authors', { p_city: cityId, p_reports: list.map((r) => r.id) }) : {} };
+  }, [cityId, term, status, hidden, isAdmin]);
   return <div className="space-y-4"><h1>Sesizări</h1><p className="text-muted">Deschide o sesizare pentru status, instituție, răspuns, comasare sau ascundere.</p>
     <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); setTerm(q.trim()); }}><Input className="min-w-48 flex-1" aria-label="Caută" placeholder="Text, stradă sau cod" value={q} onChange={(e) => setQ(e.target.value)} /><Select className="w-auto" aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)}><option value="">Toate, fără duplicate</option>{['reported', 'confirmed', 'submitted', 'in_review', 'in_progress', 'resolved', 'reopened', 'duplicate', 'rejected'].map((s) => <option key={s} value={s}>{t(`status.${s}` as MsgKey)}</option>)}</Select><Button type="submit">Caută</Button><label className="flex min-h-12 items-center gap-2"><input type="checkbox" className="size-5" checked={hidden} onChange={(e) => setHidden(e.target.checked)} />Doar cele ascunse</label></form>
-    {error && <Notice tone="error">{error}</Notice>}<ul className="space-y-2">{data?.map((r) => <li key={r.id}><ReportCard r={r} city={slug} locale="ro" /></li>)}</ul>{data?.length === 0 && <p>Nicio sesizare.</p>}</div>;
+    {error && <Notice tone="error">{error}</Notice>}<ul className="space-y-4">{data?.list.map((r) => <li key={r.id}><ReportCard r={r} city={slug} locale="ro" /><AuthorLine a={data.authors[r.id]} /></li>)}</ul>{data?.list.length === 0 && <p>Nicio sesizare.</p>}</div>;
 }
 export function AdminIdeas({ cityId }: { cityId: string }) {
   const { data, error, act } = useLoad(() => call<Proposal[]>('list_proposals', { p_city: cityId }), [cityId]), [note, setNote] = useState<Record<string, string>>({});
