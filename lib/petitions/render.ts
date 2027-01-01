@@ -27,11 +27,22 @@ export async function loadAssets(r: ReportDetail): Promise<Assets> {
   const list = await Promise.all(r.media.filter((m) => m.kind === 'image' && m.phase !== 'after').slice(0, 6).map(async (m) => {
     try {
       const res = await fetch(mediaUrl(m.path), { signal: AbortSignal.timeout(8000) }); if (!res.ok) return null;
-      const { data, info } = await sharp(Buffer.from(await res.arrayBuffer())).flatten({ background: '#fff' }).resize(1100, 1100, { fit: 'inside', withoutEnlargement: true }).toColourspace('srgb').jpeg({ quality: 78 }).toBuffer({ resolveWithObject: true });
+      const { data, info } = await sharp(Buffer.from(await res.arrayBuffer())).flatten({ background: '#fff' }).resize(1100, 1100, { fit: 'inside', withoutEnlargement: true }).toColourspace('srgb').jpeg({ quality: 78, mozjpeg: true }).toBuffer({ resolveWithObject: true });
       return { data, width: info.width, height: info.height, at: m.created_at };
     } catch { return null; }
   }));
   return { photos: list.filter((x) => x !== null), map: await staticMap(r.lat, r.lng) };
+}
+/** Formularul poliției acceptă un singur fișier de cel mult 2 MB, așa că fiecare petiție trebuie să încapă, cu tot cu fotografii. */
+export const PDF_LIMIT = 1_900_000;
+export async function renderSmall(p: PetitionDoc): Promise<Buffer> {
+  let pdf = await renderPetition(p);
+  for (const [px, quality] of [[900, 65], [700, 55], [500, 45]] as const) {
+    if (pdf.length <= PDF_LIMIT) break;
+    const photos = await Promise.all(p.assets.photos.map(async (f) => { const { data, info } = await sharp(f.data).resize(px, px, { fit: 'inside', withoutEnlargement: true }).jpeg({ quality, mozjpeg: true }).toBuffer({ resolveWithObject: true }); return { ...f, data, width: info.width, height: info.height }; }));
+    pdf = await renderPetition({ ...p, assets: { ...p.assets, photos } });
+  }
+  return pdf;
 }
 /** Mai multe petiții într-un singur fișier: fiecare are destinatarul, textul și numerotarea ei. */
 export async function renderPetitions(list: PetitionDoc[]) {

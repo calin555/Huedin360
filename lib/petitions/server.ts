@@ -5,7 +5,7 @@ import { serviceClient } from '../supabase/server';
 import type { City, ReportDetail } from '../types';
 import { fmtDate } from '../util';
 import { isComplaint, placeOf, serviceOf, type PetitionContent, type StoredDoc } from './content';
-import { loadAssets, renderPetition, type Who } from './render';
+import { loadAssets, renderSmall, type Who } from './render';
 import type { PlanRecipient } from './text';
 
 /** Reconstruiește documentul din registru: instituția, adresa și temeiurile nu se iau niciodată din cererea clientului. */
@@ -43,7 +43,7 @@ export async function dispatch(petitionId: string) {
     const row2 = rows?.find((q) => q.id === x.id), doc: StoredDoc = row2?.doc ?? { object: x.subject.replace(/^Petiți[ea]:?\s*/, ''), department: 'Registratură', situation: x.body, risks: [], legal: [], requests: ['comunicarea unui răspuns scris și a numărului de înregistrare'] };
     let messageId: string | null = null, problem: string | null = null, sha = '';
     try {
-      const pdf = await renderPetition({ city, report, who: p.who, institution: x.institution, address: row2?.institutions?.address, email: x.to, self: own, doc, number: p.number, date, assets, attachments, signatories: p.signatories, test, followup: p.kind === 'followup' });
+      const pdf = await renderSmall({ city, report, who: p.who, institution: x.institution, address: row2?.institutions?.address, email: x.to, self: own, doc, number: p.number, date, assets, attachments, signatories: p.signatories, test, followup: p.kind === 'followup' });
       sha = createHash('sha256').update(pdf).digest('hex');
       const up = await db.storage.from('petitions').upload(path, pdf, { contentType: 'application/pdf', upsert: true }); if (up.error) throw up.error;
       // Fără adresă confirmată nu pleacă niciun email: documentul așteaptă în contul petiționarului, care îl depune.
