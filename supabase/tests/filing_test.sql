@@ -25,7 +25,7 @@ select t.ok(my_attachments((select a from fr))='[]' and jsonb_array_length(my_pe
 -- Accesarea formularului nu schimbă nimic; numai confirmarea
 select t.ok(pg_temp.r('Supercom%')->>'status'='approved' and pg_temp.r('Supercom%')->>'sent_at' is null,'înainte de confirmare nu este transmisă');
 select t.fails($$select add_proof((pg_temp.r('Supercom%')->>'id')::uuid,'p','n','s')$$,'permission denied','dovada intră numai prin server');
-reset role; set role service_role; select t.fails(format('select add_proof(%L,%L,%L,%L)',(select id from petition_recipients where method='form' and trader is null order by id limit 1),'p','n','s'),'STATE','dovada cere întâi confirmarea'); reset role;
+reset role; set role service_role; select t.fails(format('select add_proof(%L,%L,%L,%L)',(select x.id from petition_recipients x join petitions p on p.id=x.petition_id where x.method='form' and p.citizen_id=(select u from fr)),'p','n','s'),'STATE','dovada cere întâi confirmarea'); reset role;
 set role authenticated; select t.act('fila@t.ro'); select mark_filed((pg_temp.r('Supercom%')->>'id')::uuid,current_date), set_registration((pg_temp.r('Supercom%')->>'id')::uuid,'R-77',current_date) \g /dev/null
 select t.ok(pg_temp.r('Supercom%')->>'status'='registered' and pg_temp.r('Supercom%')->>'due_on' is null,'operator: număr salvat, fără termenul legal al petițiilor');
 create temp table sid as select (pg_temp.r('Supercom%')->>'id')::uuid id; grant select on sid to public; reset role; set role service_role; select add_proof((select id from sid),'p/dovada.pdf','dovada.pdf','s') \g /dev/null
