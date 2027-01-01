@@ -78,7 +78,11 @@ Flux: sesizare → drumul din OpenStreetMap → reguli → „Generează petiți
 - **Statusuri.** Termenul pornește de la data înregistrării oficiale. „Nesoluționată” o poate marca numai petiționarul. Revenirea se pregătește singură după termen, dar pleacă doar la aprobarea petiționarului, o dată la 30 de zile.
 - **Ciornele** (`petition_drafts`) nu conțin nume, adresă, email sau telefon.
 - **Mod de test implicit.** Emailul ajunge numai la petiționar. Transmiterea reală cere două lucruri: Administrare, „Mod petiții” = real și `PETITIONS_LIVE_ALLOWED=true` pe server. O petiție creată în test nu devine niciodată reală.
-- **Registrul** (`institution_contacts`) păstrează sursa și data verificării fiecărui contact. Numai emailurile „confirmate pentru petiții” pot primi mesaje. Consiliul Județean, DSP, Supercom și Poliția Orașului nu au un astfel de email; ultima cere formularul propriu.
+- **Registrul** (`institutions`, `institution_contacts`) păstrează competențele, aria, sursa oficială și data verificării. Un email este folosit numai dacă este confirmat pentru petiții, verificat în ultimul an și nerespins de server. Un bounce real îl oprește automat și anunță administratorul; o nouă dată de verificare îl reactivează.
+- **Instituții fără email confirmat.** Nu se inventează adrese. Documentul se generează cu loc de semnătură (`channel = 'self'`), petiționarul îl depune prin formularul oficial sau la registratură și notează data.
+- **Matricea** (`routing_rules`) se editează din Administrare. Pentru fiecare categorie și administrator de drum: instituție, rol, certitudine, compartiment. Numai destinatarii principali siguri sunt bifați implicit. Drum necunoscut înseamnă alegere manuală.
+- **Etape.** Aplicația nu deduce rezolvarea din răspuns: `answered` nu schimbă statusul sesizării. `fix_confirmed` și `reopened` aparțin numai petiționarului.
+- **Transparență** (`/{oraș}/transparenta`). Intră numai petiții reale acceptate de furnizorul de email sau depuse de petiționar și înregistrate oficial.
 - **Drumul:** `lib/petitions/road.ts` separă clasa de administrator. Pentru un municipiu, bifează „Este municipiu” la oraș.
 - **Identitatea** este criptată cu o cheie din Supabase Vault și se șterge după `retention_days`.
 - **Email:** în Resend verifică domeniul și adaugă înregistrările SPF, DKIM și DMARC afișate. Webhook: `/api/webhooks/resend`, evenimentele `email.delivered`, `email.bounced`, `email.received`. Pentru răspunsuri, un subdomeniu separat cu MX către Resend.

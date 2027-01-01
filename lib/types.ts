@@ -62,15 +62,15 @@ export interface Investment {
   funding_source: string | null; contractor: string | null; starts_on: string | null; due_on: string | null; progress: number | null;
   delay_note: string | null; source_url: string; document_urls: string[]; is_published: boolean; updated_at: string;
 }
-export type PetitionStatus = 'collecting' | 'generated' | 'approved' | 'sending' | 'sent' | 'delivered' | 'registered' | 'redirected' | 'in_review' | 'answered' | 'resolved' | 'unresolved' | 'failed';
+export type PetitionStatus = 'collecting' | 'generated' | 'approved' | 'sending' | 'sent' | 'delivered' | 'registered' | 'redirected' | 'in_review' | 'answered' | 'in_repair' | 'resolved' | 'fix_confirmed' | 'unresolved' | 'reopened' | 'failed';
 export interface PetitionRecipient {
-  id: string; institution_id: string; institution: string; to_email: string; role: string; reason: string; legal: string | null; subject: string; body: string; doc: StoredDoc | null; status: PetitionStatus; registration_no: string | null; registered_on: string | null; due_on: string | null;
+  id: string; institution_id: string; institution: string; to_email: string | null; channel: 'email' | 'self'; form: string | null; address: string | null; fix_due_on: string | null; resolved_on: string | null; role: string; reason: string; legal: string | null; subject: string; body: string; doc: StoredDoc | null; status: PetitionStatus; registration_no: string | null; registered_on: string | null; due_on: string | null;
   answered_on: string | null; department_id: string | null; days_left: number | null; overdue: boolean; sent_at: string | null; delivered_at: string | null; actual_to: string | null; message_id: string | null; extended: boolean; extension_days: number | null; has_followup: boolean;
 }
 export interface Petition {
   id: string; number: string; kind: 'individual' | 'collective' | 'followup'; mode: 'sandbox' | 'live'; collecting: boolean; created_at: string; signatures: number; report: Report; city_slug: string; recipients: PetitionRecipient[];
   who?: { name: string; address: string; email: string; phone?: string | null } | null; history?: { status: PetitionStatus; note: string | null; actor: 'citizen' | 'institution' | 'system'; at: string; recipient_id: string | null }[];
-  responses?: { id: string; recipient_id: string | null; source: string; from_email: string | null; subject: string | null; body: string | null; suggested_no: string | null; suggested_date: string | null; confirmed: boolean; received_at: string }[];
+  responses?: { id: string; recipient_id: string | null; source: string; from_email: string | null; subject: string | null; body: string | null; suggested_no: string | null; suggested_date: string | null; suggested_fix_on: string | null; confirmed: boolean; received_at: string }[];
   documents?: { id: string; kind: 'petition' | 'response'; name: string; recipient_id: string | null; response_id: string | null }[];
 }
 export interface InstitutionStat { name: string; sent: number; registered: number; answered: number; avg_days: number | null; overdue: number; resolved: number; unresolved: number; judged: number; index: number | null; monthly: { month: string; n: number }[] }
@@ -82,8 +82,10 @@ export interface Stats {
   by_institution: (Bucket & { name: string; submitted: number; avg_days: number | null })[];
   series: { at: string; reported: number; resolved: number }[];
 }
+export interface Transparency { reports: number; resolved: number; open: number; sent: number; registered: number; answered: number; unanswered: number; overdue: number; response: { avg: number | null; n: number }; fix: { avg: number | null; n: number }; monthly: { month: string; reports: number; resolved: number; sent: number; answered: number }[]; updated_at: string }
+export interface PublicResponse { id: string; body: string; answered_on: string | null; institutions: { name: string } | null }
 export interface Weekly { from: string; to: string; new: number; resolved: number; submitted: number; confirmations: number; open: number; top: Report[] }
 
 export const ALERT_TYPES = ['dogs', 'road_blocked', 'accident', 'flood', 'water_outage', 'power_outage', 'roadworks', 'weather', 'other'] as const;
 export const PROPOSAL_KINDS = ['park', 'playground', 'bike', 'parking', 'street', 'investment', 'event', 'other'] as const;
-export const INSTITUTION_KINDS = ['city_hall', 'local_police', 'water', 'sanitation', 'roads', 'lighting', 'county', 'environment', 'veterinary', 'other'] as const;
+export const INSTITUTION_KINDS = ['city_hall', 'local_police', 'water', 'sanitation', 'roads', 'lighting', 'county', 'environment', 'veterinary', 'police', 'gendarmerie', 'emergency', 'waters', 'health', 'construction', 'consumer', 'social', 'other'] as const;

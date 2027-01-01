@@ -11,7 +11,7 @@ import { DEADLINE_TEXT, placeOf, REDIRECT_TEXT, type StoredDoc } from './content
 export interface Who { name: string; address: string; email: string; phone?: string | null }
 export interface Photo { data: Buffer; width: number; height: number; at: string }
 export interface Assets { photos: Photo[]; map: { data: Buffer; width: number; height: number } | null }
-export interface PetitionDoc { city: City; report: ReportDetail; who: Who; institution: string; address?: string | null; email?: string | null; doc: StoredDoc; number: string; date: string; assets: Assets; signatories?: Who[]; test: boolean; preview?: boolean; followup?: boolean }
+export interface PetitionDoc { city: City; report: ReportDetail; who: Who; institution: string; address?: string | null; email?: string | null; doc: StoredDoc; number: string; date: string; assets: Assets; signatories?: Who[]; test: boolean; preview?: boolean; followup?: boolean; self?: boolean }
 
 const NAVY: Rgb = [20, 48, 92], INK: Rgb = [22, 28, 38], GREY: Rgb = [92, 102, 118], RULE: Rgb = [198, 207, 220], RED: Rgb = [170, 32, 32];
 const CW = W - 2 * M;
@@ -62,8 +62,8 @@ function draw(doc: Pdf, p: PetitionDoc) {
   if (o) { head('Petiția inițială'); row('Referința', o.number); row('Număr de înregistrare', `${o.registration_no} din ${o.registered_on}`); if (o.sent_on) row('Data transmiterii', o.sent_on); row('Termen depășit la', o.due_on); doc.y -= 6; }
   head('Situația de fapt'); body(p.doc.situation); doc.y -= 2;
 
-  head('Localizarea', 132); const y0 = doc.y, qr = QRCode.create(url, { errorCorrectionLevel: 'M' }).modules, side = 76;
-  row('Adresa', placeOf(r, p.city), CW - side - 20); row('Coordonate GPS', `${r.lat.toFixed(6)}, ${r.lng.toFixed(6)}`, CW - side - 20); row('Sesizarea publică', url, CW - side - 20); row('Data semnalării', fmtDate(r.created_at, 'ro'), CW - side - 20);
+  head('Localizarea', 146); const y0 = doc.y, qr = QRCode.create(url, { errorCorrectionLevel: 'M' }).modules, side = 76;
+  row('Adresa', placeOf(r, p.city), CW - side - 20); row('Coordonate GPS', `${r.lat.toFixed(6)}, ${r.lng.toFixed(6)}`, CW - side - 20); row('Harta', `openstreetmap.org/?mlat=${r.lat.toFixed(5)}&mlon=${r.lng.toFixed(5)}`, CW - side - 20); row('Sesizarea publică', url, CW - side - 20); row('Data semnalării', fmtDate(r.created_at, 'ro'), CW - side - 20);
   doc.qr(qr, W - M - side, y0 - side - 2, side, NAVY); doc.at('Consultă sesizarea', W - M, y0 - side - 13, { size: 8, color: GREY, right: true }); doc.y = Math.min(doc.y, y0 - side - 18) - 4;
   const m = p.assets.map;
   if (m) { const h = (CW * m.height) / m.width * 0.72, w = (h * m.width) / m.height; doc.need(h + 16); doc.y -= h; doc.image(m.data, m.width, m.height, M + (CW - w) / 2, doc.y, w, h); doc.frame(M + (CW - w) / 2, doc.y, w, h, RULE); doc.at('Amplasamentul sesizării. © contribuitorii OpenStreetMap', M + (CW - w) / 2, doc.y - 10, { size: 8, color: GREY }); doc.y -= 20; }
@@ -75,7 +75,7 @@ function draw(doc: Pdf, p: PetitionDoc) {
   const annexes = [...(p.assets.photos.length ? [`fotografii ale situației semnalate (${p.assets.photos.length})`] : []), ...(o ? ['textul petiției inițiale'] : []), ...(p.signatories && p.signatories.length > 1 ? [`lista semnatarilor (${p.signatories.length})`] : [])];
   doc.need((annexes.length ? 30 + annexes.length * 18 : 0) + 74);
   if (annexes.length) { head('Anexe'); items(annexes, (i) => `${i + 1}.`); }
-  doc.need(70); doc.y -= 10; const s = doc.y; doc.text(`Data redactării\n${p.date}`, { size: 10.5, width: 200, gap: 0 }); doc.y = s; doc.text(`Petiționar\n${p.who.name}`, { size: 10.5, x: CW - 220, width: 220, gap: 6 }); doc.text(p.who.name.startsWith('_') ? 'Semnătura: ____________________________' : 'Document transmis electronic, la cererea petiționarului identificat mai sus.', { size: 9, color: GREY, gap: 0 });
+  doc.need(70); doc.y -= 10; const s = doc.y; doc.text(`Data redactării\n${p.date}`, { size: 10.5, width: 200, gap: 0 }); doc.y = s; doc.text(`Petiționar\n${p.who.name}`, { size: 10.5, x: CW - 220, width: 220, gap: 6 }); doc.text(p.self || p.who.name.startsWith('_') ? 'Semnătura: ____________________________' : 'Document transmis electronic, la cererea petiționarului identificat mai sus.', { size: 9, color: GREY, gap: 0 });
 
   if (p.assets.photos.length) {
     doc.addPage(); doc.text('Anexă: fotografii', { bold: true, size: 14, color: NAVY, gap: 8 });

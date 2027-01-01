@@ -32,7 +32,7 @@ export function ReportForm({ city, categories, locale, signedIn, ai, investment 
   const t = translator(locale), router = useRouter(), { busy, error, run, setError } = useAction(locale);
   const key = `report:${city.slug}`;
   const [d, setD] = useState<Draft>(() => ({ ...blank(), id: '' })), [found, setFound] = useState<Draft | null>(null), [saved, setSaved] = useState(false);
-  const [dups, setDups] = useState<Report[]>([]), [ignore, setIgnore] = useState(false), [edit, setEdit] = useState<number | null>(null), [hint, setHint] = useState(false), [mapKey, setMapKey] = useState(0);
+  const seen = useRef(new Set<string>()), [dups, setDups] = useState<Report[]>([]), [ignore, setIgnore] = useState(false), [edit, setEdit] = useState<number | null>(null), [hint, setHint] = useState(false), [mapKey, setMapKey] = useState(0);
   const [target, setTarget] = useState<(LatLng & { n: number }) | null>(null), chosen = useRef<LatLng | null>(null);
   // Dacă utilizatorul mută harta departe de strada aleasă, numele se actualizează din nou după poziție.
   const moved = (pos: LatLng) => { const c = chosen.current, far = c && Math.hypot((pos.lat - c.lat) * 111_000, (pos.lng - c.lng) * 76_000) > 40; if (far) chosen.current = null; up(far ? { pos, typed: false } : { pos }); };
@@ -63,9 +63,9 @@ export function ReportForm({ city, categories, locale, signedIn, ai, investment 
   }, [d.pos, city.name]);
   useEffect(() => {
     if (!d.pos || !d.category) return setDups([]);
-    const { lat, lng } = d.pos, h = setTimeout(() => call<Report[]>('find_duplicates', { p_city: city.id, p_category: d.category, p_lat: lat, p_lng: lng }).then((x) => { setDups(x); setIgnore(false); }, () => {}), 400);
+    const { lat, lng } = d.pos, h = setTimeout(() => call<Report[]>('find_duplicates', { p_city: city.id, p_category: d.category, p_lat: lat, p_lng: lng, p_description: d.text || null }).then((x) => { setDups(x); if (x.some((r) => !seen.current.has(r.id))) setIgnore(false); x.forEach((r) => seen.current.add(r.id)); }, () => {}), 700);
     return () => clearTimeout(h);
-  }, [d.pos, d.category, city.id]);
+  }, [d.pos, d.category, d.text, city.id]);
 
   const addPhotos = (files: FileList | null) => run(async () => {
     const next = await Promise.all([...(files ?? [])].slice(0, 6 - d.photos.length).map((f) => compress(f)));

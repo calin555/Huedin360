@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { fail, handle } from '@/lib/api';
-import { extractRegistration, PETITION_ADDRESS } from '@/lib/petitions/text';
+import { extractFixDate, extractRegistration, PETITION_ADDRESS } from '@/lib/petitions/text';
 import { verifySvix } from '@/lib/petitions/webhook';
 import { serviceClient } from '@/lib/supabase/server';
 
@@ -16,7 +16,7 @@ export const POST = handle(async (req: Request) => {
     const mail = await api<{ text?: string | null; html?: string | null; attachments?: { id: string; filename: string; content_type: string; size?: number }[] }>(`/emails/receiving/${encodeURIComponent(e.data.email_id)}`);
     if (!mail) throw new Error('Conținutul emailului nu a putut fi citit');   // 500: furnizorul reîncearcă
     const text = (mail.text || (mail.html ?? '').replace(/<(style|script)[\s\S]*?<\/\1>/gi, '').replace(/<[^>]+>/g, ' ')).slice(0, 20000), found = extractRegistration(`${e.data.subject ?? ''}\n${text}`), from = /<([^>]+)>/.exec(e.data.from ?? '')?.[1] ?? e.data.from ?? '';
-    const { data: id, error } = await db.rpc('inbound_response', { p_number: m[1], p_token: m[2], p_from: from, p_subject: e.data.subject ?? '', p_body: text, p_no: found.no, p_date: found.date, p_external: e.data.email_id }); if (error) throw new Error(error.message);
+    const { data: id, error } = await db.rpc('inbound_response', { p_number: m[1], p_token: m[2], p_from: from, p_subject: e.data.subject ?? '', p_body: text, p_no: found.no, p_date: found.date, p_external: e.data.email_id, p_fix: extractFixDate(text) }); if (error) throw new Error(error.message);
     if (id) {
       const { data: r } = await db.from('petition_responses').select('petition_id,recipient_id').eq('id', id).single() as { data: { petition_id: string; recipient_id: string | null } };
       for (const a of (mail.attachments ?? []).filter((x) => x.content_type === 'application/pdf').slice(0, 5)) {

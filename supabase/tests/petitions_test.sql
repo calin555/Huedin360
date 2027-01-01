@@ -17,10 +17,10 @@ create temp table rep as select id from reports where description='Groapă Horea
 select t.ok((petition_plan((select id from rep))->>'needs_verification')::boolean,'drum necunoscut: cere verificare');
 select t.setroad('national');
 select t.ok(petition_plan((select id from rep))->'recipients'->0->>'name' like '%Poduri Cluj','drum național în Huedin → DRDP Cluj');
-select t.ok(jsonb_array_length(petition_plan((select id from rep))->'recipients')=1,'fără Primărie pe drum național');
+select t.ok(not exists (select 1 from jsonb_array_elements(petition_plan((select id from rep))->'recipients') e where e->>'name' like 'Primăria%'),'fără Primărie pe drum național');
 select t.setroad('local'); select t.ok(petition_plan((select id from rep))->'recipients'->0->>'name' like 'Primăria%','stradă locală → Primăria');
 select t.setroad('county'); select t.ok((select e->>'email' is null from jsonb_array_elements(petition_plan((select id from rep))->'recipients') e where e->>'name'='Consiliul Județean Cluj'),'CJ Cluj: fără email neconfirmat');
-select t.fails(format('select create_petition(%L,%L,%L,jsonb_build_array(t.body(%L)),gen_random_uuid())',(select id from rep),'Ina Test','Str. Test nr. 1',t.inst('Consiliul%')),'NO_INSTITUTION_EMAIL','nu se trimite la adresă neconfirmată');
+select t.ok((select e->>'form'='https://cjcluj.ro/contact/' from jsonb_array_elements(petition_plan((select id from rep))->'recipients') e where e->>'name'='Consiliul Județean Cluj'),'CJ Cluj: formular oficial, fără email automat');
 select t.setroad('national');
 select t.fails(format('select create_petition(%L,%L,%L,jsonb_build_array(t.body(%L)),gen_random_uuid())',(select id from rep),'Ina Test','Str. Test nr. 1',t.inst('Garda%')),'RECIPIENTS','destinatar din afara planului respins');
 select create_petition((select id from rep),'Ina Test','Str. Test nr. 1',jsonb_build_array(t.body(t.inst('CNAIR SA, D%')::text)),'22222222-2222-2222-2222-222222222222') \g /dev/null
