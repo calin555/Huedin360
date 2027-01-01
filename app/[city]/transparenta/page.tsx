@@ -12,7 +12,7 @@ import { OPEN_STATUSES, type InstitutionStat, type Report, type Stats, type Tran
 import { fmtDateTime, fmtNum } from '@/lib/util';
 
 export async function generateMetadata({ params }: { params: Promise<{ city: string }> }): Promise<Metadata> {
-  const city = await getCity((await params).city); return { title: `Transparență, ${city.name}`, description: `Problemele raportate în ${city.name}, petițiile transmise și răspunsurile instituțiilor.`, alternates: { canonical: `/${city.slug}/transparenta` } };
+  const city = await getCity((await params).city); return { title: 'Transparență', description: `Problemele raportate în ${city.name}, petițiile transmise și răspunsurile instituțiilor.`, alternates: { canonical: `/${city.slug}/transparenta` } };
 }
 /** Toate cifrele vin din baza de date; fiecare medie arată pe câte cazuri se bazează. */
 export default async function TransparencyPage({ params }: { params: Promise<{ city: string }> }) {
