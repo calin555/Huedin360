@@ -13,5 +13,7 @@ export const POST = handle(async (req: Request) => {
   const { data: row } = await supabase.from('reports').select('public_id,city_id').eq('id', v.report).single() as { data: { public_id: string; city_id: string } | null }; if (!row) throw new Error('H360:NOT_FOUND');
   const [{ data: report }, { data: city }] = await Promise.all([supabase.rpc('get_report', { p_public_id: row.public_id }), supabase.from('cities').select('*').eq('id', row.city_id).single()]) as unknown as [{ data: ReportDetail }, { data: City }];
   const chosen = (plan as Plan).recipients.filter((x) => v.institutions.includes(x.institution_id)); if (!chosen.length) throw new Error('H360:RECIPIENTS');
-  return Response.json(Object.fromEntries(await Promise.all(chosen.map(async (x) => [x.institution_id, await refine(draftContent(report, x, city, v.details), report, x, city.name, v.details)]))));
+  // Reclamațiile folosesc textele verificate; AI redactează numai petiții către autorități.
+  const draft = async (x: Plan['recipients'][number] & { trader?: string }) => { if (x.regime === 'consumer' && !x.trader) throw new Error('H360:CONSUMER'); const base = draftContent(report, x, city, v.details); return x.regime === 'authority' ? refine(base, report, x, city.name, v.details) : base; };
+  return Response.json(Object.fromEntries(await Promise.all(chosen.map(async (x) => [x.institution_id, await draft({ ...x, trader: v.traders[x.institution_id] })]))));
 });

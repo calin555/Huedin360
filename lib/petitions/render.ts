@@ -6,16 +6,23 @@ import { M, W, type Pdf, type Rgb } from '../docs/pdf';
 import { newPdf } from '../docs/petition';
 import type { City, ReportDetail } from '../types';
 import { fmtDate, mediaUrl, siteUrl } from '../util';
-import { DEADLINE_TEXT, placeOf, REDIRECT_TEXT, type StoredDoc } from './content';
+import { deadlineOf, isComplaint, placeOf, type StoredDoc } from './content';
 
 export interface Who { name: string; address: string; email: string; phone?: string | null }
 export interface Photo { data: Buffer; width: number; height: number; at: string }
 export interface Assets { photos: Photo[]; map: { data: Buffer; width: number; height: number } | null }
-export interface PetitionDoc { city: City; report: ReportDetail; who: Who; institution: string; address?: string | null; email?: string | null; doc: StoredDoc; number: string; date: string; assets: Assets; signatories?: Who[]; test: boolean; preview?: boolean; followup?: boolean; self?: boolean }
+export interface PetitionDoc { city: City; report: ReportDetail; who: Who; institution: string; address?: string | null; email?: string | null; doc: StoredDoc; number: string; date: string; assets: Assets; signatories?: Who[]; test: boolean; preview?: boolean; followup?: boolean; self?: boolean; attachments?: string[] }
 
 const NAVY: Rgb = [20, 48, 92], INK: Rgb = [22, 28, 38], GREY: Rgb = [92, 102, 118], RULE: Rgb = [198, 207, 220], RED: Rgb = [170, 32, 32];
 const CW = W - 2 * M;
 
+/** Fotografiile sesizării, pentru anexele separate: cel mult 2 MB fiecare, cât acceptă formularele instituțiilor. */
+export async function loadPhotos(r: ReportDetail): Promise<Buffer[]> {
+  const list = await Promise.all(r.media.filter((m) => m.kind === 'image' && m.phase !== 'after').slice(0, 6).map(async (m) => {
+    try { const res = await fetch(mediaUrl(m.path), { signal: AbortSignal.timeout(8000) }); return res.ok ? await sharp(Buffer.from(await res.arrayBuffer())).flatten({ background: '#fff' }).resize(1800, 1800, { fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 82 }).toBuffer() : null; } catch { return null; }
+  }));
+  return list.filter((x) => x !== null);
+}
 export async function loadAssets(r: ReportDetail): Promise<Assets> {
   const list = await Promise.all(r.media.filter((m) => m.kind === 'image' && m.phase !== 'after').slice(0, 6).map(async (m) => {
     try {
@@ -53,11 +60,12 @@ function draw(doc: Pdf, p: PetitionDoc) {
 
   doc.text('Către', { size: 9.5, color: GREY, gap: 0 }); doc.text(p.institution, { bold: true, size: 13, gap: 1 });
   doc.text(`În atenția: ${p.doc.department}`, { size: 10.5, gap: 1 }); if (p.address) doc.text(p.address, { size: 10, color: GREY, gap: 0 }); if (p.email) doc.text(p.email, { size: 10, color: GREY, gap: 0 });
-  doc.y -= 12; doc.text(p.followup ? 'REVENIRE LA PETIȚIE' : 'PETIȚIE', { bold: true, size: 18, align: 'center', color: NAVY, gap: 1 });
-  doc.text('formulată în temeiul Ordonanței Guvernului nr. 27/2002 privind reglementarea activității de soluționare a petițiilor', { size: 9.5, align: 'center', color: GREY, gap: 8 });
+  doc.y -= 12; doc.text(p.followup ? (isComplaint(p.doc) ? 'REVENIRE LA RECLAMAȚIE' : 'REVENIRE LA PETIȚIE') : isComplaint(p.doc) ? 'RECLAMAȚIE' : 'PETIȚIE', { bold: true, size: 18, align: 'center', color: NAVY, gap: 1 });
+  doc.text(p.doc.regime === 'operator' ? `privind ${p.doc.service ?? 'serviciul prestat'}` : 'formulată în temeiul Ordonanței Guvernului nr. 27/2002 privind reglementarea activității de soluționare a petițiilor', { size: 9.5, align: 'center', color: GREY, gap: 8 });
 
-  head('Datele petiționarului'); row('Nume și prenume', p.who.name); row('Adresa', p.who.address); row('Email', p.who.email); if (p.who.phone) row('Telefon', p.who.phone); doc.y -= 6;
-  head('Obiectul petiției'); doc.text(`${p.doc.object.replace(/\.$/, '')}.`, { size: 11, bold: true, gap: 6 });
+  head(isComplaint(p.doc) ? 'Datele reclamantului' : 'Datele petiționarului'); row('Nume și prenume', p.who.name); row('Adresa', p.who.address); row('Email', p.who.email); if (p.who.phone) row('Telefon', p.who.phone); doc.y -= 6;
+  if (p.doc.trader) { head('Operatorul economic reclamat'); doc.text(p.doc.trader, { size: 11, bold: true, gap: 6 }); }
+  head(isComplaint(p.doc) ? 'Obiectul reclamației' : 'Obiectul petiției'); doc.text(`${p.doc.object.replace(/\.$/, '')}.`, { size: 11, bold: true, gap: 6 });
   const o = p.doc.original;
   if (o) { head('Petiția inițială'); row('Referința', o.number); row('Număr de înregistrare', `${o.registration_no} din ${o.registered_on}`); if (o.sent_on) row('Data transmiterii', o.sent_on); row('Termen depășit la', o.due_on); doc.y -= 6; }
   head('Situația de fapt'); body(p.doc.situation); doc.y -= 2;
@@ -71,11 +79,11 @@ function draw(doc: Pdf, p: PetitionDoc) {
   if (p.doc.risks.length) { head('Riscuri potențiale'); doc.text('În lipsa unei intervenții, situația descrisă poate conduce la:', { size: 10.5, gap: 3 }); items(p.doc.risks, (i) => `${String.fromCharCode(97 + i)})`); doc.y -= 4; }
   if (p.doc.legal.length) { head('Temeiul legal'); p.doc.legal.forEach((l) => { doc.need(34); doc.text(l.citation, { size: 10.5, bold: true, gap: 0 }); doc.text(l.summary, { size: 10.5, gap: 5 }); }); }
   head('Solicitări'); doc.text('Față de cele arătate, vă solicit:', { size: 10.5, gap: 3 }); items(p.doc.requests, (i) => `${i + 1}.`); doc.y -= 4;
-  head('Termenul legal de răspuns', 136); body(`${DEADLINE_TEXT}\n\n${REDIRECT_TEXT}`);
-  const annexes = [...(p.assets.photos.length ? [`fotografii ale situației semnalate (${p.assets.photos.length})`] : []), ...(o ? ['textul petiției inițiale'] : []), ...(p.signatories && p.signatories.length > 1 ? [`lista semnatarilor (${p.signatories.length})`] : [])];
+  head(deadlineOf(p.doc).title, p.doc.regime === 'operator' ? 80 : 136); body(deadlineOf(p.doc).text.join('\n\n'));
+  const annexes = [...(p.assets.photos.length ? [`fotografii ale situației semnalate (${p.assets.photos.length})`] : []), ...(p.attachments ?? []).map((a) => `document justificativ: ${a}`), ...(o ? ['textul petiției inițiale'] : []), ...(p.signatories && p.signatories.length > 1 ? [`lista semnatarilor (${p.signatories.length})`] : [])];
   doc.need((annexes.length ? 30 + annexes.length * 18 : 0) + 74);
   if (annexes.length) { head('Anexe'); items(annexes, (i) => `${i + 1}.`); }
-  doc.need(70); doc.y -= 10; const s = doc.y; doc.text(`Data redactării\n${p.date}`, { size: 10.5, width: 200, gap: 0 }); doc.y = s; doc.text(`Petiționar\n${p.who.name}`, { size: 10.5, x: CW - 220, width: 220, gap: 6 }); doc.text(p.self || p.who.name.startsWith('_') ? 'Semnătura: ____________________________' : 'Document transmis electronic, la cererea petiționarului identificat mai sus.', { size: 9, color: GREY, gap: 0 });
+  doc.need(70); doc.y -= 10; const s = doc.y; doc.text(`Data redactării\n${p.date}`, { size: 10.5, width: 200, gap: 0 }); doc.y = s; doc.text(`${isComplaint(p.doc) ? 'Reclamant' : 'Petiționar'}\n${p.who.name}`, { size: 10.5, x: CW - 220, width: 220, gap: 6 }); doc.text(p.self || p.who.name.startsWith('_') ? 'Semnătura: ____________________________' : 'Document transmis electronic, la cererea persoanei identificate mai sus.', { size: 9, color: GREY, gap: 0 });
 
   if (p.assets.photos.length) {
     doc.addPage(); doc.text('Anexă: fotografii', { bold: true, size: 14, color: NAVY, gap: 8 });

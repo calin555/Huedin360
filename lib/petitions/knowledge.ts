@@ -67,6 +67,7 @@ export const TOPICS: Record<string, Topic> = {
 /** Solicitări pentru instituțiile care nu repară, ci verifică, sancționează sau coordonează. Se folosesc când categoria nu are un text propriu pentru ele. */
 const TRAFFIC = ['verificarea condițiilor de siguranță a circulației în locul indicat', 'sesizarea administratorului drumului și solicitarea măsurilor de semnalizare sau de remediere, după caz', 'comunicarea constatărilor și a măsurilor dispuse'];
 const KIND_ASK: Partial<Record<InstitutionKind, string[]>> = {
+  sanitation: ['remedierea situației și curățarea locului, în cadrul serviciului prestat', 'comunicarea programului de colectare aplicabil zonei', 'comunicarea măsurilor luate pentru ca situația să nu se repete'],
   police: ['verificarea situației la fața locului de către structura competentă', 'adoptarea măsurilor de ordine și siguranță publică prevăzute de lege, dacă acestea se impun', 'comunicarea rezultatului verificărilor, în limitele permise de lege'],
   gendarmerie: ['analizarea situației din punctul de vedere al ordinii publice', 'adaptarea prezenței în zonă, dacă se constată că este necesar', 'comunicarea autorității competente, dacă situația depășește atribuțiile proprii'],
   emergency: ['evaluarea riscului din zona indicată', 'comunicarea măsurilor de prevenire recomandate autorităților locale și locuitorilor', 'verificarea includerii zonei în planurile de apărare existente'],

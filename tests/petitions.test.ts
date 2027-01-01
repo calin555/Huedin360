@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { test } from 'node:test';
 import { classify, pickRoad } from '../lib/petitions/road';
-import { aiProblem, draftContent, followupContent, plainText, subjectOf } from '../lib/petitions/content';
+import { aiProblem, deadlineOf, draftContent, followupContent, plainText, subjectOf } from '../lib/petitions/content';
 import { askOf, TOPICS } from '../lib/petitions/knowledge';
 import { extractFixDate, extractRegistration, PETITION_ADDRESS, redact } from '../lib/petitions/text';
 import { verifySvix } from '../lib/petitions/webhook';
@@ -81,4 +81,13 @@ test('fiecare tip de instituție primește solicitări din competența ei, făr�
   for (const c of Object.keys(TOPICS)) for (const k of ['police', 'gendarmerie', 'emergency', 'waters', 'health', 'construction', 'consumer', 'social', 'municipality', 'road_manager']) { const a = askOf(c, k); assert.ok(a.length >= 2, `${c}/${k}`); assert.ok(!/\bart\.|legea nr|ordonan/i.test(a.join(' ')), `${c}/${k}`); }
   assert.ok(askOf('pothole', 'police')[0]!.includes('circulației'));
   assert.ok(askOf('dangerous_animals', 'police')[0]!.includes('protecția animalelor'));
+});
+
+test('operatorul primește o reclamație privind serviciul, nu o petiție', () => {
+  const r = { category: 'full_bins', category_ro: 'Containere pline', description: 'Pubelele sunt pline de o săptămână', street: 'Strada Gării', created_at: '2027-01-01T10:00:00Z', confirm_count: 0, media: [] } as unknown as Report, city = { name: 'Huedin', county: 'Cluj' };
+  const c = draftContent(r, { name: 'Supercom', kind: 'sanitation', reason: 'x', regime: 'operator' }, city), all = plainText({ ...c, legal: [], regime: 'operator' }, 'Huedin', '1, 2') + subjectOf({ ...c, regime: 'operator' }, false);
+  assert.ok(/reclamați/i.test(all) && /serviciul public de salubritate/.test(all)); assert.ok(!/petiți|ordonanț|27\/2002|30 de zile|instituției dumneavoastră/i.test(all), all);
+  assert.equal(deadlineOf({ regime: 'operator' }).title, 'Răspunsul solicitat'); assert.ok(/30 de zile/.test(deadlineOf({}).text.join()));
+  const a = draftContent(r, { name: 'ANPC', kind: 'consumer', reason: 'x', regime: 'consumer', trader: 'Firma Exemplu SRL' }, city); assert.ok(a.situation.includes('în calitate de consumator') && a.situation.includes('Firma Exemplu SRL') && a.object.includes('Firma Exemplu SRL'));
+  const p = draftContent(r, { name: 'Primăria', kind: 'city_hall', reason: 'x' }, city); assert.notDeepEqual(p.requests, c.requests); assert.ok(subjectOf(p, false).startsWith('Petiție privind'));
 });

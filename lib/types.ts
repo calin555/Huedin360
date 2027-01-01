@@ -64,14 +64,14 @@ export interface Investment {
 }
 export type PetitionStatus = 'collecting' | 'generated' | 'approved' | 'sending' | 'sent' | 'delivered' | 'registered' | 'redirected' | 'in_review' | 'answered' | 'in_repair' | 'resolved' | 'fix_confirmed' | 'unresolved' | 'reopened' | 'failed';
 export interface PetitionRecipient {
-  id: string; institution_id: string; institution: string; to_email: string | null; channel: 'email' | 'self'; form: string | null; address: string | null; fix_due_on: string | null; resolved_on: string | null; role: string; reason: string; legal: string | null; subject: string; body: string; doc: StoredDoc | null; status: PetitionStatus; registration_no: string | null; registered_on: string | null; due_on: string | null;
+  id: string; institution_id: string; institution: string; to_email: string | null; channel: 'email' | 'self'; method: 'email' | 'form' | 'pdf'; regime: 'authority' | 'consumer' | 'operator'; trader: string | null; filing_note: string | null; filing_note_hu: string | null; form: string | null; address: string | null; fix_due_on: string | null; resolved_on: string | null; role: string; reason: string; legal: string | null; subject: string; body: string; doc: StoredDoc | null; status: PetitionStatus; registration_no: string | null; registered_on: string | null; due_on: string | null;
   answered_on: string | null; department_id: string | null; days_left: number | null; overdue: boolean; sent_at: string | null; delivered_at: string | null; actual_to: string | null; message_id: string | null; extended: boolean; extension_days: number | null; has_followup: boolean;
 }
 export interface Petition {
   id: string; number: string; kind: 'individual' | 'collective' | 'followup'; mode: 'sandbox' | 'live'; collecting: boolean; created_at: string; signatures: number; report: Report; city_slug: string; recipients: PetitionRecipient[];
   who?: { name: string; address: string; email: string; phone?: string | null } | null; history?: { status: PetitionStatus; note: string | null; actor: 'citizen' | 'institution' | 'system'; at: string; recipient_id: string | null }[];
   responses?: { id: string; recipient_id: string | null; source: string; from_email: string | null; subject: string | null; body: string | null; suggested_no: string | null; suggested_date: string | null; suggested_fix_on: string | null; confirmed: boolean; received_at: string }[];
-  documents?: { id: string; kind: 'petition' | 'response'; name: string; recipient_id: string | null; response_id: string | null }[];
+  documents?: { id: string; kind: 'petition' | 'response' | 'proof' | 'attachment'; name: string; recipient_id: string | null; response_id: string | null }[];
 }
 export interface InstitutionStat { name: string; sent: number; registered: number; answered: number; avg_days: number | null; overdue: number; resolved: number; unresolved: number; judged: number; index: number | null; monthly: { month: string; n: number }[] }
 interface Bucket { total: number; resolved: number }

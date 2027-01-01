@@ -25,9 +25,13 @@ export function toXlsx(rows: Cell[][], sheet: string): Buffer {
     ['xl/styles.xml', `${xml}<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="2"><xf fontId="0"/><xf fontId="1" applyFont="1"/></cellXfs></styleSheet>`],
     ['xl/worksheets/sheet1.xml', `${xml}<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${(rows[0] ?? ['']).map((_, i) => `<col min="${i + 1}" max="${i + 1}" width="22" customWidth="1"/>`).join('')}</cols><sheetData>${body}</sheetData></worksheet>`],
   ];
+  return zip(files.map(([n, t]) => [n, Buffer.from(t)]));
+}
+/** Arhivă ZIP fără comprimare: fișierele sunt deja comprimate sau foarte mici. */
+export function zip(files: [string, Buffer][]): Buffer {
   const local: Buffer[] = [], central: Buffer[] = []; let off = 0;
-  for (const [name, text] of files) {
-    const n = Buffer.from(name), d = Buffer.from(text), h = Buffer.alloc(30);
+  for (const [name, d] of files) {
+    const n = Buffer.from(name), h = Buffer.alloc(30);
     h.writeUInt32LE(0x04034b50, 0); h.writeUInt16LE(20, 4); h.writeUInt16LE(0x0800, 6); h.writeUInt16LE(0x21, 12); h.writeUInt32LE(crc32(d), 14); h.writeUInt32LE(d.length, 18); h.writeUInt32LE(d.length, 22); h.writeUInt16LE(n.length, 26);
     const c = Buffer.alloc(46); c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(20, 4); h.copy(c, 6, 4, 30); c.writeUInt32LE(off, 42);
     local.push(h, n, d); central.push(c, n); off += 30 + n.length + d.length;

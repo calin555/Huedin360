@@ -2,11 +2,11 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { translator, type Locale } from '@/lib/i18n/messages';
+import { pick, translator, type Locale } from '@/lib/i18n/messages';
 import type { Petition, PetitionRecipient } from '@/lib/types';
 import { redact } from '@/lib/petitions/text';
 import { cn, fmtDate, fmtDateTime } from '@/lib/util';
-import { call, post, useAction } from './client';
+import { call, compress, post, useAction } from './client';
 import { emptyDetails, fromSaved, fullAddress, IdentityFields, isFilled, type Details, type SavedDetails } from './Identity';
 import { Button, buttonVariants, Card, Field, Icon, Input, Notice, Textarea } from './ui';
 
@@ -41,7 +41,7 @@ export function RecipientFacts({ x, locale }: { x: PetitionRecipient; locale: Lo
   const t = translator(locale), self = x.channel === 'self', rows: [string, string][] = [
     ...(self ? [[t('pd.how'), t('pd.selfFiled')], [t('pd.filedOn'), x.sent_at ? fmtDate(x.sent_at, locale) : t('pd.notFiled')]] as [string, string][] : [[t('pd.sentTo'), x.actual_to ?? x.to_email ?? '–'], [t('pd.sentOn'), x.sent_at ? fmtDateTime(x.sent_at, locale) : '–'], [t('pd.delivery'), x.delivered_at ? fmtDateTime(x.delivered_at, locale) : t('pd.notYet')]] as [string, string][]),
     [t('r.regno'), x.registration_no ?? t('r.none')], [t('pd.regDate'), x.registered_on ? fmtDate(x.registered_on, locale) : '–'],
-    [t('pd.due'), x.due_on ? `${fmtDate(x.due_on, locale)}${!x.answered_on && x.days_left !== null && x.days_left >= 0 ? ` (${x.days_left} ${t('pd.left')})` : ''}` : t('pd.noDue')], ...(x.extended ? [[t('pd.extended'), `${x.extension_days ?? ''} ${t('pd.days')}`] as [string, string]] : []), ...(x.fix_due_on ? [[t('pd.fixDue'), fmtDate(x.fix_due_on, locale)] as [string, string]] : [])];
+    [t('pd.due'), x.due_on ? `${fmtDate(x.due_on, locale)}${!x.answered_on && x.days_left !== null && x.days_left >= 0 ? ` (${x.days_left} ${t('pd.left')})` : ''}` : t(x.regime === 'operator' ? 'pd.dueOperator' : 'pd.noDue')], ...(x.extended ? [[t('pd.extended'), `${x.extension_days ?? ''} ${t('pd.days')}`] as [string, string]] : []), ...(x.fix_due_on ? [[t('pd.fixDue'), fmtDate(x.fix_due_on, locale)] as [string, string]] : [])];
   return <dl className="divide-y divide-line">{rows.map(([k, v]) => <div key={k} className="grid gap-x-4 py-1.5 sm:grid-cols-[14rem_1fr]"><dt className="text-muted">{k}</dt><dd>{v}</dd></div>)}</dl>;
 }
 /** Cât a trecut din termenul legal. Culoarea este dublată de text. */
@@ -64,13 +64,22 @@ function Steps({ x, p, locale }: { x: PetitionRecipient; p: Petition; locale: Lo
   return <ol aria-label={t('pd.steps')} className="ml-3 border-l-2 border-line">{stepsOf(x, p).map((s) => <li key={s.key} className="relative flex min-h-9 flex-wrap items-center gap-x-3 pl-6"><span aria-hidden className={cn('absolute -left-[0.8rem] grid size-6 place-items-center rounded-full border-2', s.bad ? 'border-danger bg-danger text-surface' : s.done ? 'border-brand bg-brand text-surface' : 'border-line bg-surface')}>{s.done && <Icon name={s.bad ? 'clock' : 'check'} className="size-3.5" />}</span>
     <span className={s.bad ? 'font-semibold text-danger' : s.done ? 'font-semibold' : 'text-muted'}>{t(`st.${s.key}`)}<span className="sr-only">{s.done ? '' : ` (${t('pd.notYetStep')})`}</span></span>{s.done && s.at && <span className="num text-muted">{fmtDate(s.at, locale)}</span>}</li>)}</ol>;
 }
-/** Instituțiile fără email confirmat și adresele respinse: documentul este gata, îl depune petiționarul. */
+/** Depunerea de către petiționar. Linkul către formular nu schimbă nimic: petiția devine „depusă” numai după confirmare. */
 function SelfFiling({ x, p, locale }: { x: PetitionRecipient; p: Petition; locale: Locale }) {
-  const t = translator(locale), router = useRouter(), { busy, error, run } = useAction(locale), [date, setDate] = useState(today()), [copied, setCopied] = useState(false);
-  if (!(x.channel === 'self' && x.status === 'approved') && x.status !== 'failed') return null;
-  return <div className="space-y-3 rounded-lg bg-sunken p-4"><p className="font-semibold">{t(x.status === 'failed' ? 'pd.failedHelp' : 'pd.selfHelp')}</p>{x.address && <p>{t('pd.desk')}: {x.address}</p>}
-    <div className="flex flex-wrap gap-2">{x.form && <a className={buttonVariants({ variant: 'outline' })} href={x.form} target="_blank" rel="noopener noreferrer">{t('pt.form')}</a>}<Button variant="outline" onClick={() => navigator.clipboard.writeText(`${x.subject}\n\n${x.body}`).then(() => setCopied(true), () => {})}>{t(copied ? 'pt.copied' : 'pt.copy')}</Button></div>
-    <form method="post" className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); run(async () => { await call('mark_filed', { p_recipient: x.id, p_date: date }); router.refresh(); }); }}><div className="min-w-40 flex-1"><Field label={t('pd.filedOn')}><Input type="date" required min={p.created_at.slice(0, 10)} max={today()} value={date} onChange={(e) => setDate(e.target.value)} /></Field></div><Button type="submit" disabled={busy}>{t('pd.filed')}</Button></form>{error && <Notice tone="error">{error}</Notice>}</div>;
+  const t = translator(locale), router = useRouter(), { busy, error, run } = useAction(locale), [copied, setCopied] = useState(''), [v, setV] = useState({ date: today(), no: '', on: '' }), [file, setFile] = useState<File | null>(null);
+  const open = (x.channel === 'self' && x.status === 'approved') || x.status === 'failed', docs = p.documents?.filter((d) => d.recipient_id === x.id) ?? [], pdf = docs.find((d) => d.kind === 'petition'), late = x.channel === 'self' && !!x.sent_at && !docs.some((d) => d.kind === 'proof');
+  const annexes = !!p.report.cover_path || !!p.documents?.some((d) => d.kind === 'attachment'), note = pick(locale, x.filing_note ?? '', x.filing_note_hu ?? ''), line = buttonVariants({ variant: 'outline', className: 'w-full' });
+  const save = () => run(async () => { const f = new FormData(); f.set('recipient', x.id); if (open) { f.set('date', v.date); f.set('no', v.no); f.set('registered', v.no ? v.on : ''); } if (file) f.set('file', file.type.startsWith('image/') ? new File([await compress(file, 2000)], file.name) : file); await post(`/api/petitions/${p.number}/filed`, f); router.refresh(); });
+  const copy = (k: string, text: string) => navigator.clipboard.writeText(text).then(() => setCopied(k), () => {});
+  const proof = <Field label={t('pd.proof')}><input type="file" accept="application/pdf,image/*" className="min-h-12 w-full" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></Field>;
+  if (!open) return late ? <details><summary className="min-h-11 cursor-pointer font-semibold text-brand-ink">{t('pd.addProof')}</summary><form method="post" className="space-y-3 pb-2" onSubmit={(e) => { e.preventDefault(); save(); }}>{proof}<p className="text-muted">{t('pd.private')}</p>{error && <Notice tone="error">{error}</Notice>}<Button type="submit" disabled={busy || !file}>{t('common.add')}</Button></form></details> : null;
+  return <div className="space-y-4 rounded-lg bg-sunken p-4"><p className="font-semibold">{t(x.status === 'failed' ? 'pd.failedHelp' : x.method === 'pdf' || !x.form ? 'pd.pdfHelp' : 'pd.formHelp')}</p>{note && x.form && x.method !== 'pdf' && <p>{note}</p>}{x.address && <p>{t('pd.desk')}: {x.address}</p>}
+    <div className="grid gap-2 sm:grid-cols-2"><Button variant="outline" className="w-full" onClick={() => copy('s', x.subject)}>{t(copied === 's' ? 'pt.copied' : 'pd.copySubject')}</Button><Button variant="outline" className="w-full" onClick={() => copy('b', x.body)}>{t(copied === 'b' ? 'pt.copied' : 'pd.copyText')}</Button>
+      {pdf && <a className={line} href={`/api/petitions/doc/${pdf.id}`} download={pdf.name}><Icon name="file-pdf" />{t('pd.getPdf')}</a>}{annexes ? <a className={line} href={`/api/petitions/${p.number}/annexes`} download><Icon name="download-simple" />{t('pd.getAnnexes')}</a> : <p className="flex min-h-12 items-center justify-center text-muted">{t('pd.noAnnexes')}</p>}
+      {x.form && <a className={cn(line, 'sm:col-span-2')} href={x.form} target="_blank" rel="noopener noreferrer"><Icon name="link" />{t('pt.form')}</a>}</div>
+    <form method="post" className="space-y-3 border-t border-line pt-4" onSubmit={(e) => { e.preventDefault(); save(); }}><p>{t('pd.notSent')}</p><Field label={t('pd.filedOn')}><Input type="date" required min={p.created_at.slice(0, 10)} max={today()} value={v.date} onChange={(e) => setV({ ...v, date: e.target.value })} /></Field>
+      <Field label={t('pd.regOptional')}><Input maxLength={60} value={v.no} onChange={(e) => setV({ ...v, no: e.target.value, on: v.on || v.date })} /></Field>{v.no && <Field label={t('pd.regDate')}><Input type="date" required min={p.created_at.slice(0, 10)} max={today()} value={v.on} onChange={(e) => setV({ ...v, on: e.target.value })} /></Field>}{proof}
+      {error && <Notice tone="error">{error}</Notice>}<Button type="submit" className="w-full" disabled={busy}><Icon name="check" />{t('pd.filed')}</Button></form></div>;
 }
 function PublishResponse({ s, p, locale }: { s: NonNullable<Petition['responses']>[number]; p: Petition; locale: Locale }) {
   const t = translator(locale), { busy, error, run } = useAction(locale), [text, setText] = useState(() => redact(s.body ?? '', p.who ?? {})), [ok, setOk] = useState(false), [done, setDone] = useState(false);
@@ -79,7 +88,7 @@ function PublishResponse({ s, p, locale }: { s: NonNullable<Petition['responses'
     <label className="flex items-start gap-3"><input type="checkbox" required className="mt-1 size-6 shrink-0 accent-(--brand)" checked={ok} onChange={(e) => setOk(e.target.checked)} />{t('pd.pubCheck')}</label>{error && <Notice tone="error">{error}</Notice>}<Button type="submit" disabled={busy || !ok}>{t('pd.pubSend')}</Button></form></details>;
 }
 export function PetitionDetail({ p, locale }: { p: Petition; locale: Locale }) {
-  const t = translator(locale), router = useRouter(), { busy, error, run } = useAction(locale), retry = p.recipients.some((x) => x.channel !== 'self' && (x.status === 'failed' || x.status === 'sending' || x.status === 'approved')) || p.recipients.some((x) => x.channel === 'self' && x.status === 'sending');
+  const t = translator(locale), router = useRouter(), { busy, error, run } = useAction(locale), retry = p.recipients.some((x) => x.channel !== 'self' && (x.status === 'failed' || x.status === 'sending' || x.status === 'approved')) || p.recipients.some((x) => x.channel === 'self' && x.status === 'approved' && !p.documents?.some((d) => d.kind === 'petition' && d.recipient_id === x.id));
   const send = () => run(async () => { await post(`/api/petitions/${p.number}/send`, {}); router.refresh(); });
   return (
     <div className="space-y-6">
@@ -88,11 +97,12 @@ export function PetitionDetail({ p, locale }: { p: Petition; locale: Locale }) {
       {p.recipients.map((x) => (
         <Card key={x.id} className="space-y-3"><div><h2>{x.institution}</h2><p className={x.overdue || x.status === 'failed' ? 'font-semibold text-danger' : 'font-semibold text-brand-ink'}>{t(x.overdue ? 'ps.overdue' : x.channel === 'self' && x.status === 'approved' ? 'ps.toFile' : `ps.${x.status}`)}</p></div>
           <ul>{p.documents?.filter((d) => d.recipient_id === x.id).map((d) => <li key={d.id}><a className="text-link inline-flex min-h-11 items-center gap-2" href={`/api/petitions/doc/${d.id}`} target="_blank" rel="noopener"><Icon name="file-pdf" />{d.name}</a></li>)}</ul>
-          {!p.collecting && <><DeadlineBar x={x} locale={locale} /><SelfFiling x={x} p={p} locale={locale} /><Steps x={x} p={p} locale={locale} /></>}<RecipientFacts x={x} locale={locale} />
+          {!p.collecting && <><DeadlineBar x={x} locale={locale} /><SelfFiling x={x} p={p} locale={locale} /><Steps x={x} p={p} locale={locale} /></>}{x.trader && <p>{t('pt.firm')}: <strong>{x.trader}</strong></p>}<RecipientFacts x={x} locale={locale} />
           <details><summary className="min-h-11 cursor-pointer">{t('pt.text')}</summary><p className="font-semibold">{x.subject}</p><p className="whitespace-pre-line">{x.body}</p></details>
           <RecipientActions x={x} number={p.number} locale={locale} /></Card>))}
       {!!p.responses?.length && <section className="space-y-3"><h2>{t('pd.responses')}</h2>{p.responses.map((s) => <Card key={s.id} className="space-y-2"><p className="text-muted">{fmtDateTime(s.received_at, locale)}{s.from_email && `, ${s.from_email}`}</p>{s.subject && <p className="font-semibold">{s.subject}</p>}{s.body && <p className="max-h-72 overflow-y-auto whitespace-pre-line">{s.body}</p>}
         {s.confirmed ? p.mode === 'live' && s.recipient_id && s.body && <PublishResponse s={s} p={p} locale={locale} /> : <ConfirmResponse s={s} p={p} locale={locale} />}</Card>)}</section>}
+      {p.documents?.some((d) => d.kind === 'attachment') && <section><h2>{t('at.title')}</h2><ul>{p.documents.filter((d) => d.kind === 'attachment').map((d) => <li key={d.id}><a className="text-link inline-flex min-h-11 items-center gap-2 break-all" href={`/api/petitions/doc/${d.id}`} target="_blank" rel="noopener">{d.name}</a></li>)}</ul></section>}
       <section><h2 className="mb-3">{t('r.history')}</h2><ol className="ml-2 space-y-3 border-l-2 border-line pl-5">{p.history?.map((h, i) => <li key={i}><p className="font-semibold">{t(`ps.${h.status}`)}{h.recipient_id && p.recipients.length > 1 && <span className="font-normal"> {p.recipients.find((x) => x.id === h.recipient_id)?.institution}</span>}</p><p className="text-muted">{fmtDateTime(h.at, locale)}, {t(`actor.${h.actor}`)}</p>{h.note && <p>{h.note}</p>}</li>)}</ol></section>
     </div>);
 }
