@@ -3,8 +3,8 @@ import { createHmac } from 'node:crypto';
 import { test } from 'node:test';
 import { classify, pickRoad } from '../lib/petitions/road';
 import { aiProblem, draftContent, followupContent, plainText, subjectOf } from '../lib/petitions/content';
-import { TOPICS } from '../lib/petitions/knowledge';
-import { extractRegistration, PETITION_ADDRESS } from '../lib/petitions/text';
+import { askOf, TOPICS } from '../lib/petitions/knowledge';
+import { extractFixDate, extractRegistration, PETITION_ADDRESS, redact } from '../lib/petitions/text';
 import { verifySvix } from '../lib/petitions/webhook';
 import type { Report } from '../lib/types';
 
@@ -63,3 +63,22 @@ test('webhook: semnătură, falsificare și vechime', () => {
   assert.ok(!verifySvix(body, { id: 'id', timestamp: null, signature }, secret, now));
 });
 test('adresa de răspuns a petiției', () => assert.equal(PETITION_ADDRESS.exec('<petitii+hd360-000123-0a1b2c3d4e@x.ro>')?.[1], 'hd360-000123'));
+
+test('termenul de remediere este doar propus, din formulări clare', () => {
+  const now = '2027-01-01';
+  assert.equal(extractFixDate('Lucrarea se va finaliza până la data de 15.02.2027.', now), '2027-02-15');
+  assert.equal(extractFixDate('Termenul estimat de execuție: 3 martie 2027', now), '2027-03-03');
+  assert.equal(extractFixDate('Vom remedia defecțiunea până la 1/2/2027', now), '2027-02-01');
+  assert.equal(extractFixDate('Petiția a fost înregistrată cu nr. 412 din 15.02.2027', now), null);
+  assert.equal(extractFixDate('Lucrarea s-a finalizat până la 10.10.2026', now), null);
+});
+test('datele personale sunt ascunse înainte de publicare', () => {
+  const r = redact('Stimate domnule Popescu Ion, domiciliat în Str. Exemplu nr. 3, Huedin, tel. 0740 000 000, ion@x.ro, CNP 1900101123456, auto CJ 12 ABC. Inspector dl. Marin Pop: remedierea se face pe DN1, strada Horea, nr. 412/2027.', { name: 'Ion Popescu', address: 'Str. Exemplu nr. 3, Huedin' });
+  for (const x of ['Popescu', 'Ion', 'Exemplu', '0740', 'ion@', '1900101', 'CJ 12', 'Marin']) assert.ok(!r.includes(x), `${x}: ${r}`);
+  for (const x of ['DN1', 'strada Horea', '412/2027', 'remedierea']) assert.ok(r.includes(x), `${x}: ${r}`);
+});
+test('fiecare tip de instituție primește solicitări din competența ei, fără trimiteri la legi', () => {
+  for (const c of Object.keys(TOPICS)) for (const k of ['police', 'gendarmerie', 'emergency', 'waters', 'health', 'construction', 'consumer', 'social', 'municipality', 'road_manager']) { const a = askOf(c, k); assert.ok(a.length >= 2, `${c}/${k}`); assert.ok(!/\bart\.|legea nr|ordonan/i.test(a.join(' ')), `${c}/${k}`); }
+  assert.ok(askOf('pothole', 'police')[0]!.includes('circulației'));
+  assert.ok(askOf('dangerous_animals', 'police')[0]!.includes('protecția animalelor'));
+});

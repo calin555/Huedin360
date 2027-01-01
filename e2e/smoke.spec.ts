@@ -12,7 +12,7 @@ test('raportarea cere autentificare abia la publicare', async ({ page }) => {
   await expect(page.locator('.leaflet-container')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Intră în cont ca să publici' })).toBeVisible();
 });
-for (const p of ['sesizari', 'comunitate', 'statistici', 'alerte', 'investitii', 'raport-saptamanal']) test(`pagina ${p} răspunde și nu depășește lățimea`, async ({ page }) => {
+for (const p of ['sesizari', 'comunitate', 'statistici', 'transparenta', 'alerte', 'investitii', 'raport-saptamanal']) test(`pagina ${p} răspunde și nu depășește lățimea`, async ({ page }) => {
   const errors: string[] = []; page.on('pageerror', (e) => errors.push(e.message));
   expect((await page.goto(`/${city}/${p}`))?.status()).toBe(200);
   await expect(page.locator('h1')).toBeVisible();

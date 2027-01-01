@@ -1,6 +1,6 @@
 import type { Report, ReportDetail } from '../types';
 import { fmtDate } from '../util';
-import { topicOf, type InstitutionKind } from './knowledge';
+import { askOf, topicOf } from './knowledge';
 
 export interface LegalRef { key: string; citation: string; summary: string; url: string }
 /** Conținutul pe care îl poate modifica cetățeanul. Temeiurile sunt chei din registru, niciodată text liber. */
@@ -20,7 +20,7 @@ export const placeOf = (r: Pick<Report, 'street'>, city: { name: string; county:
 export const COMMON_REQUESTS = ['comunicarea numărului și a datei de înregistrare a prezentei petiții', 'comunicarea măsurilor dispuse, a compartimentului responsabil și a termenului estimat de soluționare', 'transmiterea unui răspuns scris și motivat, cu indicarea temeiului legal al soluției adoptate'];
 
 export function draftContent(r: Report & Partial<Pick<ReportDetail, 'media'>>, x: DocRecipient, city: { name: string; county: string }, details = ''): PetitionContent {
-  const t = topicOf(r.category), photos = r.media?.filter((m) => m.kind === 'image').length ?? 0, kind = (x.kind ?? 'other') as InstitutionKind;
+  const t = topicOf(r.category), photos = r.media?.filter((m) => m.kind === 'image').length ?? 0, kind = x.kind ?? 'other';
   const said = r.description.trim().replace(/\s+/g, ' ').replace(/[„”"]/g, ''), extra = details.trim();
   const facts = [
     `Prin prezenta vă aduc la cunoștință o situație constatată la locația ${placeOf(r, city)}, privind ${t.object}. Descrierea petiționarului este următoarea: „${said.replace(/[.\s]+$/, '')}”.`,
@@ -31,7 +31,7 @@ export function draftContent(r: Report & Partial<Pick<ReportDetail, 'media'>>, x
       photos ? (photos === 1 ? 'Fotografia atașată sesizării este prezentată în anexă.' : `Cele ${photos} fotografii atașate sesizării sunt prezentate în anexă.`) : ''].filter(Boolean).join(' '),
     `Mă adresez instituției dumneavoastră în considerarea atribuțiilor care îi revin. ${formalReason(x.reason)}Solicit ca prezenta petiție să fie analizată pe fond, iar măsurile dispuse să îmi fie comunicate în scris.`,
   ];
-  return { object: `${cap(t.object)}${r.street ? `, ${r.street}` : ''}, ${city.name}`.slice(0, 180), department: x.department || DEFAULT_DEPARTMENT, situation: facts.join('\n\n'), risks: [...t.risks], legal: (x.legals ?? []).map((l) => l.key), requests: [...(t.ask[kind] ?? t.ask.any), ...COMMON_REQUESTS] };
+  return { object: `${cap(t.object)}${r.street ? `, ${r.street}` : ''}, ${city.name}`.slice(0, 180), department: x.department || DEFAULT_DEPARTMENT, situation: facts.join('\n\n'), risks: [...t.risks], legal: (x.legals ?? []).map((l) => l.key), requests: [...askOf(r.category, kind), ...COMMON_REQUESTS] };
 }
 export function followupContent(o: OriginalPetition, department?: string | null): PetitionContent {
   return { object: `Revenire la petiția înregistrată cu nr. ${o.registration_no} din ${o.registered_on}`, department: department || DEFAULT_DEPARTMENT,

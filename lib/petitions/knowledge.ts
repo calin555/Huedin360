@@ -1,5 +1,5 @@
 /** Conținut administrativ pe categorii. Riscurile sunt formulate ca posibilități, nu ca fapte. Fără articole de lege: acestea vin numai din registru. */
-export type InstitutionKind = 'city_hall' | 'local_police' | 'water' | 'sanitation' | 'roads' | 'lighting' | 'county' | 'environment' | 'veterinary' | 'other';
+export type InstitutionKind = 'city_hall' | 'local_police' | 'water' | 'sanitation' | 'roads' | 'lighting' | 'county' | 'environment' | 'veterinary' | 'police' | 'gendarmerie' | 'emergency' | 'waters' | 'health' | 'construction' | 'consumer' | 'social' | 'other';
 export interface Topic { object: string; context: string; risks: string[]; ask: Partial<Record<InstitutionKind, string[]>> & { any: string[] } }
 
 const ROAD_ASK = ['verificarea la fața locului a sectorului de drum indicat și constatarea stării tehnice a acestuia', 'semnalizarea și, după caz, protejarea zonei până la remediere', 'executarea lucrărilor de reparație necesare și comunicarea termenului estimat de finalizare'];
@@ -60,8 +60,29 @@ export const TOPICS: Record<string, Topic> = {
     risks: ['degradarea vegetației', 'reducerea vizibilității și a accesului', 'acumularea de deșeuri'], ask: { any: ['verificarea spațiului verde', 'efectuarea lucrărilor de întreținere necesare', 'comunicarea programului de întreținere pentru zona respectivă'] } },
   accessibility: { object: 'lipsa accesibilității pentru persoanele cu dizabilități', context: 'Accesul în spațiul public trebuie să poată fi realizat independent și în condiții de siguranță de către persoanele cu dizabilități.',
     risks: ['imposibilitatea folosirii independente a spațiului public', 'accidentarea persoanelor cu dizabilități', 'excluderea de la servicii și activități de interes public'], ask: { any: ['verificarea amplasamentului din punctul de vedere al accesibilității', 'eliminarea obstacolului sau amenajarea unui acces adaptat', 'comunicarea termenului de realizare și a soluției alese'] } },
-  public_safety: { object: 'situație care afectează siguranța publică', context: 'Situația semnalată necesită verificare și, după caz, coordonarea structurilor cu atribuții în ordinea și siguranța publică.',
+  public_safety: { object: 'o situație care afectează siguranța publică', context: 'Situația semnalată necesită verificare și, după caz, coordonarea structurilor cu atribuții în ordinea și siguranța publică.',
     risks: ['punerea în pericol a persoanelor aflate în zonă', 'repetarea sau agravarea situației'], ask: { any: ['verificarea zonei și adoptarea măsurilor de amenajare necesare', 'remedierea cauzelor care țin de spațiul public'], local_police: ['verificarea situației la fața locului', 'includerea zonei în itinerarele de patrulare', 'aplicarea măsurilor legale sau sesizarea unității de poliție competente, după caz'] } },
   other: { object: 'o problemă apărută pe domeniul public', context: 'Situația necesită verificare la fața locului pentru stabilirea măsurilor potrivite.', risks: ['agravarea situației în lipsa unei intervenții', 'afectarea siguranței sau a confortului locuitorilor'], ask: { any: ['verificarea situației la fața locului', 'stabilirea și executarea măsurilor de remediere', 'comunicarea compartimentului sau a instituției responsabile'] } },
 };
+/** Solicitări pentru instituțiile care nu repară, ci verifică, sancționează sau coordonează. Se folosesc când categoria nu are un text propriu pentru ele. */
+const TRAFFIC = ['verificarea condițiilor de siguranță a circulației în locul indicat', 'sesizarea administratorului drumului și solicitarea măsurilor de semnalizare sau de remediere, după caz', 'comunicarea constatărilor și a măsurilor dispuse'];
+const KIND_ASK: Partial<Record<InstitutionKind, string[]>> = {
+  police: ['verificarea situației la fața locului de către structura competentă', 'adoptarea măsurilor de ordine și siguranță publică prevăzute de lege, dacă acestea se impun', 'comunicarea rezultatului verificărilor, în limitele permise de lege'],
+  gendarmerie: ['analizarea situației din punctul de vedere al ordinii publice', 'adaptarea prezenței în zonă, dacă se constată că este necesar', 'comunicarea autorității competente, dacă situația depășește atribuțiile proprii'],
+  emergency: ['evaluarea riscului din zona indicată', 'comunicarea măsurilor de prevenire recomandate autorităților locale și locuitorilor', 'verificarea includerii zonei în planurile de apărare existente'],
+  waters: ['verificarea cursului de apă și a lucrărilor hidrotehnice din zona indicată', 'stabilirea cauzei și dispunerea măsurilor care intră în competența dumneavoastră', 'comunicarea constatărilor și a măsurilor planificate'],
+  health: ['evaluarea riscului pentru sănătatea locuitorilor', 'efectuarea controlului sau a măsurătorilor care intră în competența dumneavoastră', 'comunicarea rezultatelor și a măsurilor dispuse'],
+  construction: ['verificarea construcției din punctul de vedere al calității și al siguranței', 'dispunerea măsurilor legale, dacă se constată nereguli', 'comunicarea constatărilor către petiționar și către autoritatea locală'],
+  consumer: ['verificarea siguranței echipamentelor și a informațiilor obligatorii pentru utilizatori', 'dispunerea măsurilor legale, dacă se constată nereguli', 'comunicarea rezultatului verificării'],
+  social: ['verificarea respectării obligațiilor privind accesibilitatea pentru persoanele cu dizabilități', 'dispunerea măsurilor de remediere care intră în competența dumneavoastră', 'comunicarea constatărilor și a termenului stabilit'],
+};
+const RUTIER = ['pothole', 'road_damage', 'manhole', 'traffic_sign', 'crosswalk', 'snow'];
+export function askOf(category: string, kind: string): string[] {
+  const t = topicOf(category), k = kind as InstitutionKind;
+  if (t.ask[k]) return t.ask[k]!;
+  if (k === 'police' && RUTIER.includes(category)) return TRAFFIC;
+  if (k === 'police' && category === 'parking') return ['verificarea respectării regulilor de oprire, staționare și parcare în locul indicat', 'aplicarea măsurilor legale, dacă se constată încălcarea lor', 'comunicarea constatărilor și a măsurilor dispuse'];
+  if (k === 'police' && category === 'dangerous_animals') return ['verificarea situației de către structura specializată în protecția animalelor', 'identificarea deținătorului și verificarea respectării obligațiilor acestuia', 'dispunerea măsurilor legale pentru siguranța persoanelor și a animalelor'];
+  return KIND_ASK[k] ?? t.ask.any;
+}
 export const topicOf = (category: string) => TOPICS[category] ?? TOPICS.other!;
